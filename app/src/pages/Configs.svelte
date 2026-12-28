@@ -1,0 +1,214 @@
+<script lang="ts">
+  import { api, pickFile } from "../lib/api";
+  import { app } from "../lib/app.svelte";
+  import { formatDate } from "../lib/format";
+  import { runs } from "../lib/runs.svelte";
+  import { uniqueConfigName } from "../lib/templates";
+  import ConfigForm from "../components/ConfigForm.svelte";
+  import RunPanel from "../components/RunPanel.svelte";
+
+  let text = $state("");
+  let saved = $state("");
+  let loaded = $state<string | null>(null);
+  let tab = $state<"form" | "json">("form");
+  let filter = $state("");
+  let jsonError = $derived.by(() => {
+    try {
+      JSON.parse(text || "{}");
+      return null;
+    } catch (e) {
+      return String(e);
+    }
+  });
+
+  let redo = $state({ images: false, audioItems: false, audio: false });
+  let showRedo = $state(false);
+  const redoFlags = $derived([
+    ...(redo.images ? ["--redo-images"] : []),
+    ...(redo.audioItems ? ["--redo-audio-items"] : []),
+    ...(redo.audio ? ["--redo-audio"] : []),
+  ]);
+
+  const dirty = $derived(loaded !== null && text !== saved);
+  const visible = $derived(
+    app.configs.filter((c) => c.name.toLowerCase().includes(filter.toLowerCase())),
+  );
+  const run = $derived(app.selectedConfig ? runs.forConfig(app.selectedConfig) : undefined);
+
+  // load the config selected in the list (or by another page)
+  $effect(() => {
+    const name = app.selectedConfig;
+    if (name !== loaded) load(name);
+  });
+
+  async function load(name: string | null) {
+    if (!name) {
+      loaded = null;
+      text = saved = "";
+      return;
+    }
+    try {
+      saved = text = await api.readConfig(name);
+      loaded = name;
+    } catch (e) {
+      app.fail(e);
+      app.selectedConfig = loaded;
+    }
+  }
+
+  function select(name: string) {
+    if (name === app.selectedConfig) return;
+    if (dirty && !confirm("Discard the unsaved changes ?")) return;
+    app.selectedConfig = name;
+  }
+
+  async function save(): Promise<boolean> {
+    if (!loaded) return false;
+    if (jsonError) {
+      app.show(`Invalid JSON : ${jsonError}`, "error");
+      return false;
+    }
+    try {
+      await api.writeConfig(loaded, text);
+      saved = text;
+      await app.refreshConfigs();
+      app.show("Saved");
+      return true;
+    } catch (e) {
+      app.fail(e);
+      return false;
+    }
+  }
+
+  async function saveAndRun() {
+    if (dirty && !(await save())) return;
+    if (loaded) {
+      document.querySelector("main.content")?.scrollTo({ top: 0, behavior: "smooth" });
+      await runs.start(loaded, redoFlags);
+      // a redo is for one run
+      redo = { images: false, audioItems: false, audio: false };
+      showRedo = false;
+    }
+  }
+
+  async function create(content = "{\n  \"storyPath\": \"\"\n}\n", base = "new-config") {
+    try {
+      const name = uniqueConfigName(base, app.configs.map((c) => c.name));
+      await api.writeConfig(name, content);
+      await app.refreshConfigs();
+      app.selectedConfig = name;
+    } catch (e) {
+      app.fail(e);
+    }
+  }
+
+  async function duplicate() {
+    if (loaded) await create(text, loaded.replace(/\.json$/, "") + "-copy");
+  }
+
+  async function remove() {
+    if (!loaded || !confirm(`Delete the config ${loaded} ?`)) return;
+    try {
+      await api.deleteConfig(loaded);
+      app.selectedConfig = null;
+      await app.refreshConfigs();
+    } catch (e) {
+      app.fail(e);
+    }
+  }
+
+  async function importFile() {
+    const path = await pickFile("Import a config", ["json"]);
+    if (!path) return;
+    try {
+      const name = await api.importConfig(path);
+      await app.refreshConfigs();
+      app.selectedConfig = name;
+    } catch (e) {
+      app.fail(e);
+    }
+  }
+</script>
+
+<div class="page-head">
+  <div>
+    <h1>Configs</h1>
+    <p class="muted">The JSON configs of the generator : each one makes packs from a source.</p>
+  </div>
+  <div class="actions">
+    <button onclick={importFile}>Import…</button>
+    <button onclick={() => app.open("templates")}>From a template…</button>
+    <button class="primary" onclick={() => create()}>New config</button>
+  </div>
+</div>
+
+<div class="split">
+  <div class="panel">
+    <input type="text" placeholder="Filter" bind:value={filter} style="margin-bottom: 8px" />
+    <div class="list">
+      {#each visible as config (config.name)}
+        <button class={{ active: config.name === app.selectedConfig }} onclick={() => select(config.name)}>
+          <div class="name">{config.name}</div>
+          <div class="muted small" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
+            {config.valid ? (config.storyPath ?? "no story path") : "invalid JSON"}
+          </div>
+        </button>
+      {:else}
+        <div class="empty">No config yet.<br />Create one or start from a template.</div>
+      {/each}
+    </div>
+  </div>
+
+  <div>
+    {#if loaded}
+      <!-- the progress is above the form : a long form would hide it -->
+      {#if run}<div style="margin-bottom: 14px"><RunPanel {run} /></div>{/if}
+      <div class="panel">
+        <div class="page-head" style="margin-bottom: 8px">
+          <div>
+            <h2 style="margin: 0">{loaded}{#if dirty} <span class="muted">· unsaved</span>{/if}</h2>
+            <div class="muted small">
+              {formatDate(app.configs.find((c) => c.name === loaded)?.modified ?? 0)}
+            </div>
+          </div>
+          <div class="actions">
+            <button onclick={duplicate}>Duplicate</button>
+            <button class="danger" onclick={remove}>Delete</button>
+            <button disabled={!dirty} onclick={save}>Save</button>
+            <button class={{ active: showRedo || redoFlags.length > 0 }} onclick={() => (showRedo = !showRedo)}>
+              Redo{redoFlags.length ? ` (${redoFlags.length})` : "…"}
+            </button>
+            <button class="primary" disabled={run?.status === "running"} onclick={saveAndRun}>
+              Create pack
+            </button>
+          </div>
+        </div>
+        {#if showRedo}
+          <div class="panel" style="background: var(--panel-2); margin-bottom: 12px">
+            <strong>Make again, for the next run</strong>
+            <p class="muted small">
+              The changed options are detected : what depends on them is already made again. Use this to
+              force it. Nothing is downloaded again.
+            </p>
+            <label class="check"><input type="checkbox" bind:checked={redo.images} /><span>Menu images<div class="help">The generated images, and the conversion of the others (crop, fit…)</div></span></label>
+            <label class="check"><input type="checkbox" bind:checked={redo.audioItems} /><span>Spoken titles (TTS)<div class="help">Without the TTS cache</div></span></label>
+            <label class="check"><input type="checkbox" bind:checked={redo.audio} /><span>Audio conversion<div class="help">The originals are converted again (volume, delay, cut)</div></span></label>
+            <button class="link" onclick={() => (redo = { images: true, audioItems: true, audio: true })}>Everything</button>
+          </div>
+        {/if}
+        <div class="tabs">
+          <button class={{ active: tab === "form" }} onclick={() => (tab = "form")}>Form</button>
+          <button class={{ active: tab === "json" }} onclick={() => (tab = "json")}>JSON</button>
+        </div>
+        {#if tab === "form"}
+          <ConfigForm bind:text />
+        {:else}
+          <textarea rows="24" bind:value={text} spellcheck="false"></textarea>
+          {#if jsonError}<div class="warning" style="margin-top: 8px">{jsonError}</div>{/if}
+        {/if}
+      </div>
+    {:else}
+      <div class="panel empty">Select a config.</div>
+    {/if}
+  </div>
+</div>
