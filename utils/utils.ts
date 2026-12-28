@@ -3,6 +3,7 @@ import { bgBlue, bgGreen, bgRed } from "@std/fmt/colors";
 import $ from "@david/dax";
 
 import { getFfmpegCommand } from "./external_commands.ts";
+import { readDominantColor } from "./dominant_color.ts";
 import type { StudioPackGenerator } from "../studio_pack_generator.ts";
 
 export const extensionRegEx = /\.([^.?]+)(\?.*)?$/i;
@@ -176,14 +177,44 @@ export function uniq(items: string[]): string[] {
   return [...new Set(items)];
 }
 
+/**
+ * How an image gets the 320x240 ratio of the Lunii screen :
+ * pad = black borders, crop = fill the screen (the image is cut),
+ * color = the whole image is kept, borders have the main color of the image
+ */
+export type ImageFit = "pad" | "crop" | "color";
+
+export function getImageFit(
+  opt: Pick<StudioPackGenerator, "cropImages" | "fitImages">,
+): ImageFit {
+  return opt.fitImages ? "color" : opt.cropImages ? "crop" : "pad";
+}
+
+export function imageItemFilter(fit: ImageFit, color = "#000000"): string {
+  switch (fit) {
+    case "crop":
+      return "scale=320:240:force_original_aspect_ratio=increase,crop=320:240";
+    case "color":
+      return `scale=320:240:force_original_aspect_ratio=decrease,pad=320:240:(ow-iw)/2:(oh-ih)/2:color=${
+        color.replace("#", "0x")
+      }`;
+    default:
+      return "scale=320:240:force_original_aspect_ratio=decrease,pad='320:240:(ow-iw)/2:(oh-ih)/2'";
+  }
+}
+
 export async function convertToImageItem(
   inputPath: string,
   outputPath: string,
-  crop = false,
+  fit: ImageFit = "pad",
 ) {
   console.log(bgBlue(`Try convert ${inputPath} → ${outputPath}`));
 
   const ffmpegCommand = await getFfmpegCommand();
+  const filter = imageItemFilter(
+    fit,
+    fit === "color" ? await readDominantColor(inputPath) : undefined,
+  );
 
   const cmd = [
     ffmpegCommand,
@@ -191,9 +222,8 @@ export async function convertToImageItem(
     "-i",
     inputPath,
     "-vf",
-    crop
-      ? "scale=320:240:force_original_aspect_ratio=increase,crop=320:240"
-      : "scale=320:240:force_original_aspect_ratio=decrease,pad='320:240:(ow-iw)/2:(oh-ih)/2'",
+    filter,
+    "-y",
     outputPath,
   ];
   const result = await $`${cmd}`.noThrow().stdout("null").stderr("piped");

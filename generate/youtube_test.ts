@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from "@std/assert";
-import { buildYtDlpArgs, normalizeYoutubeUrl, youtubeFolderName } from "./youtube.ts";
+import { buildFrameArgs, buildYtDlpArgs, normalizeYoutubeUrl, youtubeFolderName } from "./youtube.ts";
 
 Deno.test("normalizeYoutubeUrl : a video of a playlist is the playlist", () => {
   assertEquals(
@@ -41,4 +41,11 @@ Deno.test("buildYtDlpArgs", () => {
   const filtered = buildYtDlpArgs("URL", "/out", { rssMinDuration: 180 }, "/ff");
   assertEquals(filtered[filtered.indexOf("--match-filters") + 1], "duration>=180");
   assertEquals(filtered[filtered.indexOf("--ffmpeg-location") + 1], "/ff");
+});
+
+Deno.test("buildFrameArgs : first video of the playlist, first seconds only", () => {
+  const args = buildFrameArgs("https://www.youtube.com/playlist?list=PL1", "/out");
+  assertEquals(args.slice(0, 2), ["--playlist-items", "1"]);
+  assertEquals(args[args.indexOf("--download-sections") + 1], "*0-2");
+  assertEquals(args.at(-1), "https://www.youtube.com/playlist?list=PL1");
 });

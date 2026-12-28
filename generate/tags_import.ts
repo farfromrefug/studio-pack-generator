@@ -6,6 +6,7 @@ import {
   convertToImageItem,
   convertToValidFilename,
   getExtension,
+  getImageFit,
   getNameWithoutExt,
   isFolder,
   isStory,
@@ -144,12 +145,46 @@ function chapterTitle(
   return sprintf(opt.i18n?.["chapter"] || i18next.t("chapter"), index + 1);
 }
 
+const IMAGES_SIGNATURE_FILE = ".spg-images";
+
+/**
+ * The menu images of the work folder are generated once and then kept : when the way they are
+ * made changes (--fit-images, --crop-images, another cover), the old ones are removed so that
+ * the next steps generate them again. Returns true if images were removed.
+ */
+export async function resetGeneratedImages(
+  packPath: string,
+  chaptersPath: string,
+  signature: string,
+): Promise<boolean> {
+  const signaturePath = join(packPath, IMAGES_SIGNATURE_FILE);
+  const previous = (await exists(signaturePath))
+    ? await Deno.readTextFile(signaturePath)
+    : undefined;
+  if (previous === signature) return false;
+  const generated = (name: string) =>
+    /\.item\.png(\.bak|__skip-convert)?$/.test(name) ||
+    /^0-item\.png(\.bak|__skip-convert)?$/.test(name);
+  for (const dir of [packPath, chaptersPath]) {
+    for await (const entry of Deno.readDir(dir)) {
+      if (entry.isFile && generated(entry.name)) {
+        await Deno.remove(join(dir, entry.name));
+      }
+    }
+  }
+  await Deno.writeTextFile(signaturePath, signature);
+  return true;
+}
+
 /**
  * Create one story folder per group of audio files (copies, the original files are not changed)
  * in "<parent>/<story folder name>-packs/<group name>", ready to be handled as RSS packs are.
+ * `coverImage` is used as the cover of the packs (thumbnail and menu image) instead of the
+ * cover embedded in the first file.
  */
 export async function importFromTags(
   opt: StudioPackGenerator,
+  coverImage?: string,
 ): Promise<TagsPack[]> {
   await checkRunPermission();
   const storyPath = resolve(opt.storyPath);
@@ -182,6 +217,14 @@ export async function importFromTags(
       opt.i18n?.["chapterQuestion"] || i18next.t("chapterQuestion"),
     );
     await Deno.mkdir(chaptersPath, { recursive: true });
+    if (!opt.skipExtractImageFromMp3) {
+      const signature = `fit=${getImageFit(opt)} cover=${coverImage ? basename(coverImage) : ""}${
+        opt.redoImages ? ` redo=${Date.now()}` : ""
+      }`;
+      if (await resetGeneratedImages(packPath, chaptersPath, signature)) {
+        console.log(yellow(`Menu images: ${signature}, generated again`));
+      }
+    }
 
     const chapters = sortChapters(group.files);
     const artists = [
@@ -222,21 +265,17 @@ export async function importFromTags(
       uniformCover = hashes.length > 0 && hashes[0] !== null &&
         hashes.every((h) => h === hashes[0]);
       const coverIndex = hashes.findIndex((h) => h !== null);
+      const coverSource = coverImage ??
+        (coverIndex >= 0 ? chapters[coverIndex].path : undefined);
       const rootImage = join(packPath, "0-item.png");
-      if (coverIndex >= 0 && !(await exists(rootImage))) {
-        await convertToImageItem(
-          chapters[coverIndex].path,
-          rootImage,
-          opt.cropImages,
-        );
+      // an explicit cover replaces the one of a previous run
+      if (coverSource && (coverImage || !(await exists(rootImage)))) {
+        await convertToImageItem(coverSource, rootImage, getImageFit(opt));
       }
       // the thumbnail keeps the cover as is: no 320x240 resize, no black borders.
       // Always rewritten : a thumbnail of a previous run is a (small, padded) copy of 0-item.png
-      if (coverIndex >= 0) {
-        await extractCover(
-          chapters[coverIndex].path,
-          join(packPath, "thumbnail.png"),
-        );
+      if (coverSource) {
+        await extractCover(coverSource, join(packPath, "thumbnail.png"));
       }
     }
     result.push({ path: packPath, uniformCover });

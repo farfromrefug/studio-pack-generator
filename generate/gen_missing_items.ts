@@ -16,6 +16,8 @@ import i18next from "https://deno.land/x/i18next@v23.15.1/index.js";
 import { join } from "@std/path";
 import { exists } from "@std/fs";
 import type { StudioPackGenerator } from "../studio_pack_generator.ts";
+import { recordGenerated } from "../utils/redo.ts";
+import { emitProgress, warn } from "../utils/progress.ts";
 
 function getTitle(name: string): string {
   if (/^[0-9]* *-? *$/.test(name)) {
@@ -23,6 +25,34 @@ function getTitle(name: string): string {
   } else {
     return /^[0-9]* *-? *(.*)$/.exec(name)?.[1].replace(/_/g, " ").trim()!;
   }
+}
+
+/** The TTS / ImageMagick commands only report their failure in the log : check the file */
+async function checkGenerated(title: string, outputPath: string) {
+  // OpenAI makes a mp3
+  for (const path of [outputPath, outputPath.replace(/\.wav$/i, ".mp3")]) {
+    try {
+      if ((await Deno.stat(path)).size > 0) return;
+    } catch { /* not found */ }
+  }
+  warn(`Generation failed for "${title}" (${outputPath})`);
+}
+
+async function genImage(title: string, outputPath: string, font: string) {
+  emitProgress({ type: "item", step: "items", name: title });
+  await generateImage(title, outputPath, font);
+  await checkGenerated(title, outputPath);
+}
+
+async function genAudio(
+  title: string,
+  outputPath: string,
+  lang: string,
+  opt: StudioPackGenerator,
+) {
+  emitProgress({ type: "item", step: "items", name: title });
+  await generateAudio(title, outputPath, lang, opt);
+  await checkGenerated(title, outputPath);
 }
 
 export async function genMissingItems(
@@ -45,28 +75,31 @@ export async function genMissingItems(
           `${rootpath}/0-item.png`,
         );
       } else {
-        await generateImage(
+        await genImage(
           getTitle(folder.name),
           `${rootpath}/0-item.png`,
           opt.imageItemGenFont,
         );
       }
+      await recordGenerated(rootpath, "images", "0-item.png");
     }
     if (!opt.skipAudioItemGen && !getFolderAudioItem(folder)) {
-      await generateAudio(
+      await genAudio(
         getTitle(folder.name),
         `${rootpath}/0-item.wav`,
         lang,
         opt,
       );
+      await recordGenerated(rootpath, "audioItems", "0-item.wav");
     }
     if (!opt.skipAudioItemGen && isRoot && !getNightModeAudioItem(folder)) {
-      await generateAudio(
+      await genAudio(
         opt.i18n?.["NightModeTransition"] || i18next.t("NightModeTransition"),
         `${rootpath}/0-night-mode.wav`,
         lang,
         opt,
       );
+      await recordGenerated(rootpath, "audioItems", "0-night-mode.wav");
     }
 
     for (const file of folder.files) {
@@ -96,18 +129,28 @@ export async function genMissingItems(
           }
         }
         if (!opt.skipImageItemGen && !getFileImageItem(file, folder)) {
-          await generateImage(
+          await genImage(
             title,
             `${rootpath}/${getNameWithoutExt(file.name)}-generated.item.png`,
             opt.imageItemGenFont,
           );
+          await recordGenerated(
+            rootpath,
+            "images",
+            `${getNameWithoutExt(file.name)}-generated.item.png`,
+          );
         }
         if (!opt.skipAudioItemGen && !getFileAudioItem(file, folder)) {
-          await generateAudio(
+          await genAudio(
             title,
             `${rootpath}/${getNameWithoutExt(file.name)}-generated.item.wav`,
             lang,
             opt,
+          );
+          await recordGenerated(
+            rootpath,
+            "audioItems",
+            `${getNameWithoutExt(file.name)}-generated.item.wav`,
           );
         }
       }

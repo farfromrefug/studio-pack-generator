@@ -6,6 +6,7 @@ import {
   isFolder,
   isStory,
 } from "./utils.ts";
+import { emitProgress } from "./progress.ts";
 import { bgRed, blue, green } from "@std/fmt/colors";
 import { exists } from "@std/fs";
 import { join } from "@std/path";
@@ -34,6 +35,7 @@ export async function convertAudioOfFolder(
       const outPath = join(rootpath, `${getNameWithoutExt(file.name)}.mp3`);
       const skipPath = `${outPath}__skip-convert`;
       if (!(await exists(skipPath))) {
+        emitProgress({ type: "item", step: "audio", name: file.name });
         const maxDb = await getMaxVolumeOfFile(inputPath);
 
         const seek = isStory(file as File) ? seekStory : undefined;

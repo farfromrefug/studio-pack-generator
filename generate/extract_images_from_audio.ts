@@ -4,16 +4,18 @@ import {
   convertToImageItem,
   getFileImageItem,
   getNameWithoutExt,
+  type ImageFit,
   isFolder,
   isStory,
 } from "../utils/utils.ts";
 import { join } from "@std/path";
+import { recordGenerated } from "../utils/redo.ts";
 
 export async function extractImagesFromAudio(
   rootpath: string,
   folder: Folder,
   skipStories = false,
-  crop = false,
+  fit: ImageFit = "pad",
 ) {
   await checkRunPermission();
   for (const file of folder.files) {
@@ -22,7 +24,7 @@ export async function extractImagesFromAudio(
         join(rootpath, file.name),
         file,
         skipStories,
-        crop,
+        fit,
       );
     } else if (!skipStories && isStory(file)) {
       const imageItem = getFileImageItem(file, folder)?.assetName ?? null;
@@ -32,7 +34,8 @@ export async function extractImagesFromAudio(
           rootpath,
           `${getNameWithoutExt(file.name)}.item.png`,
         );
-        await convertToImageItem(inputPath, outputPath, crop);
+        await convertToImageItem(inputPath, outputPath, fit);
+        await recordGenerated(rootpath, "images", outputPath);
       }
     }
   }

@@ -4,6 +4,7 @@
   "outputFolder": "./tintin-packs",
   "lang": "fr-FR",
   "selectNextStoryAtEnd": true,
-  "cropImages": true,
-  "rssMinDuration": 120
+  "rssMinDuration": 120,
+  "fitImages": true,
+  "youtubeFrameCover": true
 }

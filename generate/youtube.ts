@@ -3,6 +3,7 @@ import { getFfmpegCommand, getYtDlpCommand } from "../utils/external_commands.ts
 import { checkRunPermission } from "../utils/utils.ts";
 import { importFromTags, type TagsPack } from "./tags_import.ts";
 import { dirname, join } from "@std/path";
+import { exists } from "@std/fs";
 import { yellow } from "@std/fmt/colors";
 import $ from "@david/dax";
 
@@ -66,6 +67,76 @@ export function buildYtDlpArgs(
   ];
 }
 
+/**
+ * A few seconds of the first video of the playlist, no audio : only used to grab its first frame.
+ * The audio-only download used for the chapters has no video stream, and the square image shown by
+ * a YouTube "video" (podcast artwork) is not always the thumbnail of this video.
+ */
+export function buildFrameArgs(
+  url: string,
+  outputDir: string,
+  ffmpegLocation?: string,
+): string[] {
+  return [
+    "--playlist-items",
+    "1",
+    "-f",
+    "bv*[height<=720]/b[height<=720]",
+    "--download-sections",
+    "*0-2",
+    "--force-keyframes-at-cuts",
+    ...(ffmpegLocation ? ["--ffmpeg-location", ffmpegLocation] : []),
+    "-o",
+    "cover-video.%(ext)s",
+    "-P",
+    outputDir,
+    url,
+  ];
+}
+
+/** First frame of the first video of the URL, saved as `cover-frame.png` in `dir` */
+export async function downloadFirstFrame(
+  url: string,
+  dir: string,
+): Promise<string | undefined> {
+  const framePath = join(dir, "cover-frame.png");
+  if (await exists(framePath)) return framePath;
+  const ffmpeg = await getFfmpegCommand();
+  const ytDlp = [
+    ...(await getYtDlpCommand()),
+    ...buildFrameArgs(
+      url,
+      dir,
+      Deno.build.os === "windows" ? dirname(ffmpeg[0]) : undefined,
+    ),
+  ];
+  await $`${ytDlp}`.noThrow();
+  let videoPath: string | undefined;
+  for await (const entry of Deno.readDir(dir)) {
+    if (entry.isFile && entry.name.startsWith("cover-video.")) {
+      videoPath = join(dir, entry.name);
+    }
+  }
+  if (!videoPath) {
+    console.log(yellow("Can't download the video, the video thumbnail is used as cover"));
+    return undefined;
+  }
+  const cmd = [
+    ...ffmpeg,
+    "-v",
+    "error",
+    "-i",
+    videoPath,
+    "-frames:v",
+    "1",
+    "-y",
+    framePath,
+  ];
+  await $`${cmd}`.noThrow();
+  await Deno.remove(videoPath);
+  return (await exists(framePath)) ? framePath : undefined;
+}
+
 export async function downloadYoutube(
   opt: StudioPackGenerator,
 ): Promise<string> {
@@ -105,10 +176,13 @@ export async function importFromYoutube(
   opt: StudioPackGenerator,
 ): Promise<TagsPack[]> {
   const downloaded = await downloadYoutube(opt);
+  const frame = opt.youtubeFrameCover
+    ? await downloadFirstFrame(normalizeYoutubeUrl(opt.storyPath), downloaded)
+    : undefined;
   const tagsOpt: StudioPackGenerator = Object.assign(
     Object.create(Object.getPrototypeOf(opt)),
     opt,
     { storyPath: downloaded, groupBy: "album", skipChapterTitles: true },
   );
-  return await importFromTags(tagsOpt);
+  return await importFromTags(tagsOpt, frame);
 }

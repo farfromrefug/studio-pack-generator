@@ -1,5 +1,6 @@
 import {
   convertToImageItem,
+  getImageFit,
   convertToValidFilename,
   getExtension,
   getNameWithoutExt,
@@ -374,7 +375,7 @@ export async function downloadRss(
       await convertToImageItem(
         itemToResizePath,
         join(storyPath, "0-item.png"),
-        opt.cropImages,
+        getImageFit(opt),
       );
       await Deno.remove(itemToResizePath);
     }

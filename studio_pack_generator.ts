@@ -111,9 +111,38 @@ export class StudioPackGenerator {
   cropImages = false;
 
   @help(
+    "keep the whole item images and fill the borders of the 320x240 screen with the main color of the image (not with --crop-images)",
+  )
+  fitImages = false;
+
+  @help("print the progress as JSON lines prefixed by '@@spg-progress ', for the apps running the generator")
+  progressJson = false;
+
+  @help(
+    "make the menu images again : the generated ones, and the conversion of the others (the originals are restored)",
+  )
+  redoImages = false;
+
+  @help("make the spoken titles (TTS) again, without the TTS cache")
+  redoAudioItems = false;
+
+  @help("convert the audio of the stories again (the originals are restored)")
+  redoAudio = false;
+
+  @help(
+    "don't compare the options with the ones of the previous run : by default the images / spoken titles / audio conversion are made again when their options changed",
+  )
+  skipRedoDetect = false;
+
+  @help(
     "the story path is a YouTube playlist (or video) URL : the audio is downloaded with yt-dlp, one chapter per video, marked as podcast",
   )
   youtube = false;
+
+  @help(
+    "with --youtube, use the first frame of the first video as the pack thumbnail instead of the video thumbnail",
+  )
+  youtubeFrameCover = false;
 
   @help("create one pack per group of audio files, grouped from their tags (ID3...)")
   groupByTags = false;
@@ -144,6 +173,9 @@ export class StudioPackGenerator {
   @help("disable WSL usage")
   @alias("w")
   skipWsl = false;
+
+  @help("no date in the zip name : <name>.zip, overwritten by the next run")
+  skipZipDate = false;
 
   @help("only process item generation, don't create zip")
   @alias("z")

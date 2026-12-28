@@ -213,8 +213,17 @@ studio-pack-generator --youtube "https://www.youtube.com/playlist?list=PLDBKGEFO
   audiobook instead).
 - `--rss-min-duration` (seconds) skips the shorter videos (trailer...), unavailable
   videos are skipped.
+- `--youtube-frame-cover` uses the first frame of the first video (a few seconds
+  of the video are downloaded) as pack thumbnail and menu image : podcast
+  videos often show a square artwork, not the 16:9 thumbnail of the video.
 - See [examples/youtube-ytdlp/config.json](examples/youtube-ytdlp/config.json),
-  `--crop-images` is useful as thumbnails are 16:9.
+  `--crop-images` or `--fit-images` are useful as thumbnails are 16:9.
+
+### Desktop app
+
+[app/](app/README.md) is a desktop app (Tauri + Svelte) : manage the configs, create packs with a
+progress bar, list the packs and the cache of an output folder, create configs from a YouTube playlist,
+a podcast or a folder of audio files, and play the packs.
 
 ### Mark packs as podcast / audiobook
 
@@ -299,6 +308,7 @@ Options:
  -v, --skip-audio-convert           skip convert audio (and skip increase volume)                   [default: false]
  -j, --skip-image-convert           skip image convert                                              [default: false]
      --crop-images                  crop the item images to fill the 320x240 screen instead of adding black borders [default: false]
+     --fit-images                   keep the whole item images, the borders of the 320x240 screen get the main color of the image (not with --crop-images) [default: false]
  -a, --skip-audio-item-gen          skip audio item generation                                      [default: false]
  -m, --skip-extract-image-from-mp-3 skip extract item image from story mp3                          [default: false]
  -i, --skip-image-item-gen          skip image item generation                                      [default: false]
@@ -313,6 +323,7 @@ Options:
      --rss-use-subtitle-as-title    Use rss items subtitle as title                                 [default: false]
      --rss-use-image-as-thumbnail   Use rss image (first item with image) as thumbnail              [default: false]
      --youtube                      the story path is a YouTube playlist (or video) URL : audio downloaded with yt-dlp, one chapter per video, marked as podcast [default: false]
+     --youtube-frame-cover          with --youtube, use the first frame of the first video as the pack thumbnail [default: false]
      --group-by-tags                create one pack per group of audio files, grouped from their tags (ID3...) [default: false]
      --group-by                     how files are grouped : album, title-prefix, artist, none (implies --group-by-tags) [string]
      --skip-chapter-titles          with --group-by-tags, use the tag title instead of 'Chapter N' as chapter title [default: false]
@@ -321,6 +332,11 @@ Options:
      --use-thumbnail-as-root-image  Use thumbnail as 'root' image instead of generated one          [default: false]
  -r, --skip-rss-image-dl            skip RSS image download of items                                [default: false]
  -w, --skip-wsl                     disable WSL usage                                               [default: false]
+ --skip-zip-date                  no date in the zip name : <name>.zip, overwritten by the next run [default: false]
+ --redo-images                    make the menu images again (generated ones; the others are converted again from their originals) [default: false]
+ --redo-audio-items               make the spoken titles (TTS) again, without the TTS cache [default: false]
+ --redo-audio                     convert the audio of the stories again from their originals [default: false]
+ --skip-redo-detect               don't make things again when their options changed since the previous run [default: false]
  -z, --skip-zip-generation          only process item generation, don't create zip                  [default: false]
  -e, --use-open-ai-tts              generate missing audio item with Open AI TTS                    [default: false]
  -k, --open-ai-api-key              the OpenAI API key                                                      [string]
