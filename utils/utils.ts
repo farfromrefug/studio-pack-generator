@@ -179,6 +179,7 @@ export function uniq(items: string[]): string[] {
 export async function convertToImageItem(
   inputPath: string,
   outputPath: string,
+  crop = false,
 ) {
   console.log(bgBlue(`Try convert ${inputPath} → ${outputPath}`));
 
@@ -190,7 +191,9 @@ export async function convertToImageItem(
     "-i",
     inputPath,
     "-vf",
-    "scale=320:240:force_original_aspect_ratio=decrease,pad='320:240:(ow-iw)/2:(oh-ih)/2'",
+    crop
+      ? "scale=320:240:force_original_aspect_ratio=increase,crop=320:240"
+      : "scale=320:240:force_original_aspect_ratio=decrease,pad='320:240:(ow-iw)/2:(oh-ih)/2'",
     outputPath,
   ];
   const result = await $`${cmd}`.noThrow().stdout("null").stderr("piped");

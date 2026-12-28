@@ -16,6 +16,7 @@ import { PackExtractor } from "./extract_pack.ts";
 import { openGui } from "./gui/gui.ts";
 import { generatePack } from "./gen_pack.ts";
 import type { CustomModule } from "./types.ts";
+import { GROUP_BY_MODES, type GroupByMode } from "./generate/tags_group.ts";
 import { OPEN_AI_MODELS, OPEN_AI_VOICES } from "./types.ts";
 
 // CLI of https://github.com/jersou/studio-pack-generator
@@ -105,6 +106,28 @@ export class StudioPackGenerator {
 
   @help("Use rss image (first item with image) as thumbnail")
   rssUseImageAsThumbnail = false;
+
+  @help("crop the item images to fill the 320x240 screen instead of adding black borders")
+  cropImages = false;
+
+  @help("create one pack per group of audio files, grouped from their tags (ID3...)")
+  groupByTags = false;
+
+  @type("string")
+  @help(
+    "how --group-by-tags groups the files : " + GROUP_BY_MODES.join(", ") +
+      ". Proposed from the tags if not set. Implies --group-by-tags",
+  )
+  groupBy?: GroupByMode;
+
+  @help("with --group-by-tags, use the tag title instead of 'Chapter N' as chapter title")
+  skipChapterTitles = false;
+
+  @help("mark the packs as podcast : add `\"podcast\": true` to the pack metadata")
+  markAsPodcast = false;
+
+  @help("mark the packs as audiobook : add `\"audiobook\": true` to the pack metadata")
+  markAsAudiobook = false;
 
   @help("Use thumbnail as 'root' image instead of generated one")
   useThumbnailAsRootImage = false;

@@ -371,7 +371,11 @@ export async function downloadRss(
     )!;
     if (itemToResize) {
       const itemToResizePath = join(storyPath, itemToResize.name);
-      await convertToImageItem(itemToResizePath, join(storyPath, "0-item.png"));
+      await convertToImageItem(
+        itemToResizePath,
+        join(storyPath, "0-item.png"),
+        opt.cropImages,
+      );
       await Deno.remove(itemToResizePath);
     }
     result.push(storyPath);

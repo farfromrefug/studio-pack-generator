@@ -9,6 +9,8 @@ const en = {
   partQuestion: "Choose your part",
   partTitle: "Part %d",
   storyQuestion: "Choose your story",
+  chapter: "Chapter %d",
+  chapterQuestion: "Choose your chapter",
   NightModeTransition: "Want to listen to a new story?",
 };
 const fr = {
@@ -17,6 +19,8 @@ const fr = {
   partQuestion: "Choisis ta partie",
   partTitle: "Partie %d",
   storyQuestion: "Choisis ton histoire",
+  chapter: "Chapitre %d",
+  chapterQuestion: "Choisis ton chapitre",
   NightModeTransition: "Tu veux écouter une nouvelle histoire ?",
 };
 

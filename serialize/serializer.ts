@@ -41,6 +41,9 @@ export async function serializePack(
     ...Object.assign(
       {},
       pack.extraMetadata ?? {},
+      // markers read by players, a client using other ones can set them with metadata.extraMetadata
+      opt.markAsPodcast ? { podcast: true } : {},
+      opt.markAsAudiobook ? { audiobook: true } : {},
       opt.metadata?.extraMetadata || {},
     ),
     actionNodes: [],

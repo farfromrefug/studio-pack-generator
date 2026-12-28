@@ -166,6 +166,47 @@ There is no limit to the nesting of menus, for example :
     ...
 ```
 
+### Audio books : one pack per album (ID3 tags)
+
+A folder of mp3 files (audio book split in several files...) can be converted
+to one pack per book, read from the ID3 tags (title, album, artist, track,
+disc) and the embedded cover :
+
+```shell
+studio-pack-generator --group-by-tags "my audio books folder"
+```
+
+- Files are grouped by `--group-by` : `album` (album tag), `title-prefix` (title
+  tag without the track number : `Foo - Track03` → `Foo`), `artist` (album
+  artist tag) or `none` (a single pack). If `--group-by` is not set, the tags
+  are analyzed, the groups of each mode are shown and a mode is proposed (the
+  prompt is skipped if the terminal is not interactive).
+- Each group is a pack, the chapters are sorted by disc, track, then file name.
+  Chapters are named `Chapter 1`, `Chapter 2`... (audio and image generated like
+  other items), use `--skip-chapter-titles` to use the title tag instead.
+- The cover of the first file is used for the pack. It's used for the chapters
+  only if the files don't all have the same cover.
+- The original files are not modified : the files are copied to
+  `<parent folder>/<folder name>-packs/<pack name>/` (or in `--output-folder`),
+  and the zip packs are created there. Existing copied files are not replaced
+  by next runs, remove the `-packs` folder to start again.
+
+### Mark packs as podcast / audiobook
+
+`--mark-as-podcast` adds `"podcast": true` and `--mark-as-audiobook` adds
+`"audiobook": true` at the root of the `story.json` of each generated pack, so
+that players can sort them (RSS packs are always marked as podcast). They work
+with any input (folder, RSS, `--group-by-tags`) and are mutually exclusive.
+
+If a client expects another marker, set the keys you want in the config file,
+they are merged in `story.json` and override the markers above :
+
+```json
+{
+  "metadata": { "extraMetadata": { "type": "audiobook", "audiobook": false } }
+}
+```
+
 ### Zip Pack aggregation
 
 _Since v0.1.11._
@@ -232,11 +273,13 @@ Options:
  -c, --seek-story                   cut the beginning of stories: 'HH:mm:ss' format or 'N' sec              [string]
  -v, --skip-audio-convert           skip convert audio (and skip increase volume)                   [default: false]
  -j, --skip-image-convert           skip image convert                                              [default: false]
+     --crop-images                  crop the item images to fill the 320x240 screen instead of adding black borders [default: false]
  -a, --skip-audio-item-gen          skip audio item generation                                      [default: false]
  -m, --skip-extract-image-from-mp-3 skip extract item image from story mp3                          [default: false]
  -i, --skip-image-item-gen          skip image item generation                                      [default: false]
      --image-item-gen-font          font used for image item generation                           [default: "Arial"]
      --thumbnail-from-first-item    gen thumbnail from first item instead of first chapter          [default: false]
+     --thumbnail-transforms         thumbnail image transforms: invert, removeBackground, addTitle       [default: []]
  -s, --skip-not-rss                 skip all except download RSS files                              [default: false]
      --rss-split-length             RSS will be split in parts of N length                             [default: 10]
      --rss-split-seasons            RSS create different packs per season                           [default: false]
@@ -244,6 +287,11 @@ Options:
      --rss-min-duration             RSS min episode duration                                            [default: 0]
      --rss-use-subtitle-as-title    Use rss items subtitle as title                                 [default: false]
      --rss-use-image-as-thumbnail   Use rss image (first item with image) as thumbnail              [default: false]
+     --group-by-tags                create one pack per group of audio files, grouped from their tags (ID3...) [default: false]
+     --group-by                     how files are grouped : album, title-prefix, artist, none (implies --group-by-tags) [string]
+     --skip-chapter-titles          with --group-by-tags, use the tag title instead of 'Chapter N' as chapter title [default: false]
+     --mark-as-podcast              mark the packs as podcast : add "podcast": true to the pack metadata [default: false]
+     --mark-as-audiobook            mark the packs as audiobook : add "audiobook": true to the pack metadata [default: false]
      --use-thumbnail-as-root-image  Use thumbnail as 'root' image instead of generated one          [default: false]
  -r, --skip-rss-image-dl            skip RSS image download of items                                [default: false]
  -w, --skip-wsl                     disable WSL usage                                               [default: false]
@@ -405,6 +453,8 @@ File format (all the properties are optionals) :
   "gui": false,
   "imageItemGenFont": "Arial",
   "thumbnailFromFirstItem": false,
+  "thumbnailTransforms": ["invert", "addTitle"],
+  "rssThumbnailTransforms": ["removeBackground"],
   "rssSplitLength": 10,
   "rssSplitSeasons": false,
   "rssMinDuration": 0,
@@ -429,6 +479,11 @@ File format (all the properties are optionals) :
   }
 }
 ```
+
+`thumbnailTransforms` is applied to RSS thumbnails in the configured order.
+Supported transforms are `invert`, `removeBackground`, and `addTitle`. Transform
+strings can include query parameters, for example
+`"removeBackground?color=white&fuzz=15%"` or `"addTitle?pointsize=20"`.
 
 At the end of the generation, a file `0-config.json` will be written in the
 story folder. It can be use for the next run :

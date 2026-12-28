@@ -9,12 +9,22 @@ import {
 } from "../utils/utils.ts";
 import { join } from "@std/path";
 
-export async function extractImagesFromAudio(rootpath: string, folder: Folder) {
+export async function extractImagesFromAudio(
+  rootpath: string,
+  folder: Folder,
+  skipStories = false,
+  crop = false,
+) {
   await checkRunPermission();
   for (const file of folder.files) {
     if (isFolder(file)) {
-      await extractImagesFromAudio(join(rootpath, file.name), file);
-    } else if (isStory(file)) {
+      await extractImagesFromAudio(
+        join(rootpath, file.name),
+        file,
+        skipStories,
+        crop,
+      );
+    } else if (!skipStories && isStory(file)) {
       const imageItem = getFileImageItem(file, folder)?.assetName ?? null;
       if (!imageItem) {
         const inputPath = join(rootpath, file.name);
@@ -22,7 +32,7 @@ export async function extractImagesFromAudio(rootpath: string, folder: Folder) {
           rootpath,
           `${getNameWithoutExt(file.name)}.item.png`,
         );
-        await convertToImageItem(inputPath, outputPath);
+        await convertToImageItem(inputPath, outputPath, crop);
       }
     }
   }

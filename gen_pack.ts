@@ -8,6 +8,7 @@ import { serializePack } from "./serialize/serializer.ts";
 import { getAssetsPaths } from "./serialize/assets.ts";
 import { createPackZip } from "./utils/zip.ts";
 import { downloadRss } from "./generate/rss_parser.ts";
+import { importFromTags } from "./generate/tags_import.ts";
 import { exists } from "@std/fs";
 import { bgRed } from "@std/fmt/colors";
 import { basename, join } from "@std/path";
@@ -72,10 +73,18 @@ export async function generatePack(opt: StudioPackGenerator) {
     Deno.exit(4);
   }
 
+  if (opt.markAsPodcast && opt.markAsAudiobook) {
+    console.log(
+      bgRed("--mark-as-podcast and --mark-as-audiobook can't be used together"),
+    );
+    Deno.exit(4);
+  }
+
   const start = Date.now();
   const lang = opt.lang || (await getLang());
   await initI18n(lang);
   let pathsToHandle = [opt.storyPath];
+  const uniformCoverPaths = new Set<string>();
   if (opt.storyPath.startsWith("http")) {
     pathsToHandle = await downloadRss(
       opt.storyPath,
@@ -83,12 +92,21 @@ export async function generatePack(opt: StudioPackGenerator) {
       opt,
     );
     console.log(`downloaded in ${opt.storyPath}`);
+  } else if (opt.groupByTags || opt.groupBy) {
+    const packs = await importFromTags(opt);
+    pathsToHandle = packs.map((p) => p.path);
+    packs.filter((p) => p.uniformCover).forEach((p) => uniformCoverPaths.add(p.path));
   }
   for (const storyPath of pathsToHandle) {
     if (!opt.skipNotRss) {
       let folder: Folder = await fsToFolder(storyPath, false);
       if (!opt.skipExtractImageFromMp3) {
-        await extractImagesFromAudio(storyPath, folder);
+        await extractImagesFromAudio(
+          storyPath,
+          folder,
+          uniformCoverPaths.has(storyPath),
+          opt.cropImages,
+        );
         folder = await fsToFolder(storyPath, false);
       }
       if (!opt.skipImageItemGen) {
