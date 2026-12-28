@@ -1,0 +1,9 @@
+{
+  "storyPath": "https://www.youtube.com/watch?v=qCG5fkOXs-8&list=PLDBKGEFONgtQbGYUZCvDZtUK-Dzed1aVo&pp=mAUB",
+  "youtube": true,
+  "outputFolder": "./tintin-packs",
+  "lang": "fr-FR",
+  "selectNextStoryAtEnd": true,
+  "cropImages": true,
+  "rssMinDuration": 120
+}

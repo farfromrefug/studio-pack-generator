@@ -191,6 +191,31 @@ studio-pack-generator --group-by-tags "my audio books folder"
   and the zip packs are created there. Existing copied files are not replaced
   by next runs, remove the `-packs` folder to start again.
 
+### YouTube playlist
+
+`--youtube` makes a pack from a YouTube playlist (or from a single video) :
+
+```shell
+studio-pack-generator --youtube "https://www.youtube.com/playlist?list=PLDBKGEFONgtQbGYUZCvDZtUK-Dzed1aVo"
+```
+
+- It needs [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation)
+  installed with its default dependencies (`brew install yt-dlp` or
+  `pipx install "yt-dlp[default]"`) and ffmpeg.
+- The URL of a video with a `list=` parameter is the URL of its whole playlist.
+- The audio of each video is downloaded in `<output folder>/youtube-<id>/` (the
+  videos already downloaded are skipped by the next runs), with the tags and the
+  thumbnail of the video as cover, then handled as the
+  [audio files tags](#audio-books--one-pack-per-album-id3-tags) : one pack named
+  as the playlist, a chapter per video in the playlist order, titled as the
+  video.
+- The pack is marked as podcast (use `--mark-as-audiobook` to mark it as
+  audiobook instead).
+- `--rss-min-duration` (seconds) skips the shorter videos (trailer...), unavailable
+  videos are skipped.
+- See [examples/youtube-ytdlp/config.json](examples/youtube-ytdlp/config.json),
+  `--crop-images` is useful as thumbnails are 16:9.
+
 ### Mark packs as podcast / audiobook
 
 `--mark-as-podcast` adds `"podcast": true` and `--mark-as-audiobook` adds
@@ -284,9 +309,10 @@ Options:
      --rss-split-length             RSS will be split in parts of N length                             [default: 10]
      --rss-split-seasons            RSS create different packs per season                           [default: false]
      --rss-episode-numbers          add RSS episode number to stages                                [default: false]
-     --rss-min-duration             RSS min episode duration                                            [default: 0]
+     --rss-min-duration             RSS (and --youtube) min episode duration                                            [default: 0]
      --rss-use-subtitle-as-title    Use rss items subtitle as title                                 [default: false]
      --rss-use-image-as-thumbnail   Use rss image (first item with image) as thumbnail              [default: false]
+     --youtube                      the story path is a YouTube playlist (or video) URL : audio downloaded with yt-dlp, one chapter per video, marked as podcast [default: false]
      --group-by-tags                create one pack per group of audio files, grouped from their tags (ID3...) [default: false]
      --group-by                     how files are grouped : album, title-prefix, artist, none (implies --group-by-tags) [string]
      --skip-chapter-titles          with --group-by-tags, use the tag title instead of 'Chapter N' as chapter title [default: false]

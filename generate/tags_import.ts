@@ -136,8 +136,10 @@ function chapterTitle(
   opt: StudioPackGenerator,
 ): string {
   if (opt.skipChapterTitles || count === 1) {
-    return stripLeadingNumber(file.tags.title ?? getNameWithoutExt(file.name)) ||
-      getNameWithoutExt(file.name);
+    return stripLeadingNumber(
+      file.tags.title ?? getNameWithoutExt(file.name),
+      file.tags.track,
+    ) || getNameWithoutExt(file.name);
   }
   return sprintf(opt.i18n?.["chapter"] || i18next.t("chapter"), index + 1);
 }

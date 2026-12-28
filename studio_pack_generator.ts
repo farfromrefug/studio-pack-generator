@@ -98,7 +98,7 @@ export class StudioPackGenerator {
   @help("add RSS episode number to stages")
   rssEpisodeNumbers = false;
 
-  @help("RSS min episode duration")
+  @help("RSS (and --youtube) min episode duration, in seconds")
   rssMinDuration = 0;
 
   @help("Use rss items subtitle as title")
@@ -109,6 +109,11 @@ export class StudioPackGenerator {
 
   @help("crop the item images to fill the 320x240 screen instead of adding black borders")
   cropImages = false;
+
+  @help(
+    "the story path is a YouTube playlist (or video) URL : the audio is downloaded with yt-dlp, one chapter per video, marked as podcast",
+  )
+  youtube = false;
 
   @help("create one pack per group of audio files, grouped from their tags (ID3...)")
   groupByTags = false;

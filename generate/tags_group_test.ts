@@ -79,6 +79,9 @@ Deno.test("stripTrackNumbers", () => {
   // a sequel number is not a track number
   assertEquals(stripTrackNumbers("Rocky 2"), "Rocky 2");
   assertEquals(stripLeadingNumber("03 - Hello"), "Hello");
+  // only the track number is removed when it is known
+  assertEquals(stripLeadingNumber("03 - Hello", 3), "Hello");
+  assertEquals(stripLeadingNumber("10 Things", 3), "10 Things");
 });
 
 Deno.test("groupFiles by album : one pack for the Astérix folder", () => {

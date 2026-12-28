@@ -9,6 +9,7 @@ import { getAssetsPaths } from "./serialize/assets.ts";
 import { createPackZip } from "./utils/zip.ts";
 import { downloadRss } from "./generate/rss_parser.ts";
 import { importFromTags } from "./generate/tags_import.ts";
+import { importFromYoutube } from "./generate/youtube.ts";
 import { exists } from "@std/fs";
 import { bgRed } from "@std/fmt/colors";
 import { basename, join } from "@std/path";
@@ -73,6 +74,9 @@ export async function generatePack(opt: StudioPackGenerator) {
     Deno.exit(4);
   }
 
+  if (opt.youtube && !opt.markAsAudiobook) {
+    opt.markAsPodcast = true;
+  }
   if (opt.markAsPodcast && opt.markAsAudiobook) {
     console.log(
       bgRed("--mark-as-podcast and --mark-as-audiobook can't be used together"),
@@ -85,15 +89,17 @@ export async function generatePack(opt: StudioPackGenerator) {
   await initI18n(lang);
   let pathsToHandle = [opt.storyPath];
   const uniformCoverPaths = new Set<string>();
-  if (opt.storyPath.startsWith("http")) {
+  if (opt.storyPath.startsWith("http") && !opt.youtube) {
     pathsToHandle = await downloadRss(
       opt.storyPath,
       opt.outputFolder ? opt.outputFolder : ".",
       opt,
     );
     console.log(`downloaded in ${opt.storyPath}`);
-  } else if (opt.groupByTags || opt.groupBy) {
-    const packs = await importFromTags(opt);
+  } else if (opt.youtube || opt.groupByTags || opt.groupBy) {
+    const packs = opt.youtube
+      ? await importFromYoutube(opt)
+      : await importFromTags(opt);
     pathsToHandle = packs.map((p) => p.path);
     packs.filter((p) => p.uniformCover).forEach((p) => uniformCoverPaths.add(p.path));
   }

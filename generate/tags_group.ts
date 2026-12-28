@@ -107,8 +107,15 @@ export function stripTrackNumbers(title: string): string {
     .trim();
 }
 
-/** "01 Foo" → "Foo" : used as chapter title when "Chapter N" titles are disabled */
-export function stripLeadingNumber(title: string): string {
+/**
+ * "01 Foo" → "Foo" : used as chapter title when "Chapter N" titles are disabled.
+ * With a track number, only that number is removed ("10 Things" is kept for the track 3).
+ */
+export function stripLeadingNumber(title: string, track?: number): string {
+  const number = parseInt(title.match(LEADING_NUMBER)?.[0] ?? "", 10);
+  if (Number.isNaN(number) || (track !== undefined && number !== track)) {
+    return title.trim();
+  }
   return title.replace(LEADING_NUMBER, "").trim();
 }
 

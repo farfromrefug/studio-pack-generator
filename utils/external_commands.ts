@@ -66,6 +66,27 @@ or install ffmpeg : sudo apt install -y ffmpeg
   return ffmpegCommand;
 }
 
+let ytDlpCommand: string[] = [];
+
+export async function getYtDlpCommand(): Promise<string[]> {
+  if (ytDlpCommand.length === 0) {
+    if (await checkCommand(["yt-dlp", "--version"], 0)) {
+      ytDlpCommand = ["yt-dlp"];
+    } else {
+      console.error(
+        `
+Command yt-dlp not found, it's needed by the --youtube option
+install yt-dlp with its default dependencies (needed by YouTube) :
+  brew install yt-dlp   or   pipx install "yt-dlp[default]"
+https://github.com/yt-dlp/yt-dlp/wiki/Installation
+`,
+      );
+      Deno.exit(3);
+    }
+  }
+  return ytDlpCommand;
+}
+
 let pico2waveCommand: string[] = [];
 
 export async function getPico2waveCommand(): Promise<string[]> {
