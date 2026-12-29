@@ -25,6 +25,7 @@ import {
   type TaggedFile,
   toAudioTags,
 } from "./tags_group.ts";
+import { applyMoves, type ChapterSlot, planMoves, readExistingChapters } from "./tags_reorder.ts";
 import i18next from "https://deno.land/x/i18next@v23.15.1/index.js";
 import { sprintf } from "@std/fmt/printf";
 import { encodeHex } from "@std/encoding";
@@ -227,6 +228,7 @@ export async function importFromTags(
     }
 
     const chapters = sortChapters(group.files);
+    if (opt.reverseOrder) chapters.reverse();
     const artists = [
       ...new Set(
         chapters.flatMap((c) => [c.tags.albumArtist, c.tags.artist]).filter(
@@ -243,10 +245,24 @@ export async function importFromTags(
       ),
     );
 
-    for (let i = 0; i < chapters.length; i++) {
-      const chapter = chapters[i];
+    const slots: (ChapterSlot & { chapter: TaggedFile })[] = chapters.map((chapter, i) => {
       const title = chapterTitle(i, chapters.length, chapter, opt);
-      const fileName = `${String(i + 1).padStart(3, "0")} ${convertToValidFilename(title)}`;
+      return {
+        chapter,
+        title,
+        base: `${String(i + 1).padStart(3, "0")} ${convertToValidFilename(title)}`,
+        key: JSON.stringify(chapter.tags),
+      };
+    });
+    // another order than the previous run : the chapters are renamed, not made again
+    const moves = planMoves(await readExistingChapters(chaptersPath), slots);
+    if (moves.length) {
+      console.log(yellow(`Chapter order changed : ${moves.length} chapter(s) moved, nothing is made again`));
+      await applyMoves(chaptersPath, moves);
+    }
+
+    for (const { chapter, title, base: fileName } of slots) {
+      const i = chapters.indexOf(chapter);
       const destPath = join(chaptersPath, `${fileName}.${getExtension(chapter.name)}`);
       console.log(blue(`${chapter.path}\n    → ${destPath}`));
       if (!(await exists(destPath))) {

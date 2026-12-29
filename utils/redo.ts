@@ -44,6 +44,22 @@ export async function recordGenerated(
   }
 }
 
+/**
+ * Rename (or forget, when `rename` returns undefined) the entries of the manifest : the files they
+ * stand for were renamed (or removed) by something else than the tool.
+ */
+export async function renameManifestEntries(
+  dir: string,
+  rename: (base: string) => string | undefined,
+) {
+  const manifest = await readManifest(dir);
+  const apply = (bases: string[]) => bases.flatMap((b) => rename(b) ?? []);
+  const next = { images: apply(manifest.images), audioItems: apply(manifest.audioItems) };
+  if (JSON.stringify(next) !== JSON.stringify(manifest)) {
+    await Deno.writeTextFile(join(dir, MANIFEST), JSON.stringify(next, null, 1));
+  }
+}
+
 const REDO_SUFFIX = ".redo";
 
 function stripSuffixes(name: string): string {

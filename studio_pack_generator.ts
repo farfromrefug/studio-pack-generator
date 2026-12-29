@@ -144,6 +144,11 @@ export class StudioPackGenerator {
   )
   youtubeFrameCover = false;
 
+  @help(
+    "with --youtube or --group-by-tags, reverse the order of the chapters. Changing it later renames the chapters of the previous run : no download, conversion or generation again",
+  )
+  reverseOrder = false;
+
   @help("create one pack per group of audio files, grouped from their tags (ID3...)")
   groupByTags = false;
 

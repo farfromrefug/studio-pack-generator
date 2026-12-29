@@ -216,6 +216,11 @@ studio-pack-generator --youtube "https://www.youtube.com/playlist?list=PLDBKGEFO
 - `--youtube-frame-cover` uses the first frame of the first video (a few seconds
   of the video are downloaded) as pack thumbnail and menu image : podcast
   videos often show a square artwork, not the 16:9 thumbnail of the video.
+- `--reverse-order` reverses the chapters (for a playlist listed from the newest
+  video). It also works for `--group-by-tags`. Changing it after a run is cheap :
+  the chapters of the previous run are renamed to their new position, nothing is
+  downloaded, converted or generated again (the spoken titles are only made again
+  if they say another thing, `Chapter N`).
 - See [examples/youtube-ytdlp/config.json](examples/youtube-ytdlp/config.json),
   `--crop-images` or `--fit-images` are useful as thumbnails are 16:9.
 
@@ -326,6 +331,7 @@ Options:
      --youtube-frame-cover          with --youtube, use the first frame of the first video as the pack thumbnail [default: false]
      --group-by-tags                create one pack per group of audio files, grouped from their tags (ID3...) [default: false]
      --group-by                     how files are grouped : album, title-prefix, artist, none (implies --group-by-tags) [string]
+     --reverse-order                with --youtube or --group-by-tags, reverse the order of the chapters [default: false]
      --skip-chapter-titles          with --group-by-tags, use the tag title instead of 'Chapter N' as chapter title [default: false]
      --mark-as-podcast              mark the packs as podcast : add "podcast": true to the pack metadata [default: false]
      --mark-as-audiobook            mark the packs as audiobook : add "audiobook": true to the pack metadata [default: false]
