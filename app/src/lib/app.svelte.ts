@@ -1,5 +1,5 @@
 import { api } from "./api";
-import type { ConfigInfo, EffectiveSettings } from "./types";
+import type { ConfigInfo, EffectiveSettings, MadePack } from "./types";
 
 export type Page = "configs" | "templates" | "packs" | "cache" | "settings";
 
@@ -8,6 +8,8 @@ class AppState {
   page = $state<Page>("configs");
   settings = $state<EffectiveSettings | null>(null);
   configs = $state<ConfigInfo[]>([]);
+  /** the zips each config made, that are still on the disk */
+  madePacks = $state<Record<string, MadePack[]>>({});
   /** the config to open in the editor */
   selectedConfig = $state<string | null>(null);
   /** the output folder the Packs and the Cache pages look at */
@@ -27,6 +29,13 @@ class AppState {
 
   async refreshConfigs() {
     this.configs = await api.listConfigs();
+    await this.refreshMadePacks();
+  }
+
+  async refreshMadePacks() {
+    try {
+      this.madePacks = await api.madePacks();
+    } catch { /* the marks are a hint */ }
   }
 
   setOutputFolder(folder: string) {

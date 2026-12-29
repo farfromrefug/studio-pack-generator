@@ -41,6 +41,13 @@ export type PackInfo = {
   error: string | null;
 };
 
+/** A zip made by a config */
+export type MadePack = {
+  path: string;
+  size: number;
+  modified: number;
+};
+
 export type CacheKind = "tts-cache" | "work-folder" | "download" | "pack-folder";
 
 export type CacheEntry = {

@@ -52,6 +52,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
         options: ["album", "title-prefix", "artist", "none"],
         help: "Not set : the generator analyses the tags and proposes a mode",
       },
+      b("reverseOrder", "Reverse the order of the chapters", "Changing it later only renames the chapters : nothing is downloaded or made again"),
       b("skipChapterTitles", "Chapter titles from the tags (not “Chapter N”)"),
     ],
   },

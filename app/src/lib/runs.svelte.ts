@@ -1,3 +1,4 @@
+import { app } from "./app.svelte";
 import { api, onGeneratorEvents } from "./api";
 import { initialProgress, reduceProgress, type ProgressState } from "./progress";
 
@@ -40,7 +41,12 @@ class Runs {
       },
       progress: ({ runId, event }) => {
         const run = this.get(runId);
-        if (run) run.progress = reduceProgress(run.progress, event);
+        if (!run) return;
+        run.progress = reduceProgress(run.progress, event);
+        // the zip exists : the config is marked as made, even if the run fails later
+        if (event.type === "zip") {
+          api.recordPacks(run.config, [event.path]).then(() => app.refreshMadePacks()).catch(() => {});
+        }
       },
       exit: ({ runId, code, error }) => {
         const run = this.get(runId);

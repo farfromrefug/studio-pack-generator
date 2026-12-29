@@ -36,6 +36,12 @@ describe("templates", () => {
     });
   });
 
+  it("youtube : reversed order only when asked", () => {
+    const input = { ...common, url: "https://www.youtube.com/playlist?list=PL1", frameCover: false, minDuration: 0 };
+    expect(buildYoutubeConfig(input).reverseOrder).toBeUndefined();
+    expect(buildYoutubeConfig({ ...input, reverseOrder: true }).reverseOrder).toBe(true);
+  });
+
   const podcast = {
     ...common,
     rssUrl: "https://radiofrance-podcast.net/podcast09/rss_20108.xml",

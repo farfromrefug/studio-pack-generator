@@ -2,8 +2,10 @@
   import { api, pickFile } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { formatDate } from "../lib/format";
+  import { overallFraction } from "../lib/progress";
   import { runs } from "../lib/runs.svelte";
   import { uniqueConfigName } from "../lib/templates";
+  import ConfigListItem from "../components/ConfigListItem.svelte";
   import ConfigForm from "../components/ConfigForm.svelte";
   import RunPanel from "../components/RunPanel.svelte";
 
@@ -33,6 +35,7 @@
   const visible = $derived(
     app.configs.filter((c) => c.name.toLowerCase().includes(filter.toLowerCase())),
   );
+  const overall = $derived(overallFraction(runs.active.map((r) => r.progress)));
   const run = $derived(app.selectedConfig ? runs.forConfig(app.selectedConfig) : undefined);
 
   // load the config selected in the list (or by another page)
@@ -144,6 +147,7 @@
           return;
         }
         await api.writeConfig(name, text);
+        await api.movePackIndex(loaded, name);
         await api.deleteConfig(loaded);
         saved = text;
         loaded = name;
@@ -196,15 +200,24 @@
 
 <div class="split">
   <div class="panel">
+    {#if runs.active.length}
+      <div class="overall">
+        <div class="small"><strong>{runs.active.length} running</strong>{overall !== null ? ` · ${Math.round(overall * 100)} %` : ""}</div>
+        <div class={["progress", { indeterminate: overall === null }]} style="height: 5px; margin-top: 4px">
+          <div style:width={overall === null ? undefined : `${Math.round(overall * 100)}%`}></div>
+        </div>
+      </div>
+    {/if}
     <input type="text" placeholder="Filter" bind:value={filter} style="margin-bottom: 8px" />
     <div class="list">
       {#each visible as config (config.name)}
-        <button class={{ active: config.name === app.selectedConfig }} onclick={() => select(config.name)}>
-          <div class="name">{config.name}</div>
-          <div class="muted small" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
-            {config.valid ? (config.storyPath ?? "no story path") : "invalid JSON"}
-          </div>
-        </button>
+        <ConfigListItem
+          name={config.name}
+          valid={config.valid}
+          storyPath={config.storyPath}
+          selected={config.name === app.selectedConfig}
+          onselect={() => select(config.name)}
+        />
       {:else}
         <div class="empty">No config yet.<br />Create one or start from a template.</div>
       {/each}

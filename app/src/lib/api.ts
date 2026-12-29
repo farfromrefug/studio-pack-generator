@@ -6,6 +6,7 @@ import type {
   CacheEntry,
   ConfigInfo,
   EffectiveSettings,
+  MadePack,
   PackInfo,
   Settings,
   ToolInfo,
@@ -20,6 +21,9 @@ export const api = {
   readConfig: (name: string) => invoke<string>("read_config", { name }),
   writeConfig: (name: string, content: string) => invoke<string>("write_config", { name, content }),
   deleteConfig: (name: string) => invoke<void>("delete_config", { name }),
+  recordPacks: (config: string, zips: string[]) => invoke<void>("record_packs", { config, zips }),
+  movePackIndex: (from: string, to: string) => invoke<void>("move_pack_index", { from, to }),
+  madePacks: () => invoke<Record<string, MadePack[]>>("made_packs"),
   importConfig: (path: string) => invoke<string>("import_config", { path }),
   writeScript: (name: string, content: string) => invoke<string>("write_script", { name, content }),
 

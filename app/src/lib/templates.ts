@@ -40,6 +40,8 @@ export type YoutubeInput = Common & {
   url: string;
   frameCover: boolean;
   minDuration: number;
+  /** the playlist is listed from the newest video, the pack must start with the oldest */
+  reverseOrder?: boolean;
 };
 
 export function buildYoutubeConfig(input: YoutubeInput): SpgConfig {
@@ -49,6 +51,7 @@ export function buildYoutubeConfig(input: YoutubeInput): SpgConfig {
     ...common(input),
     selectNextStoryAtEnd: true,
     ...(input.frameCover ? { youtubeFrameCover: true } : {}),
+    ...(input.reverseOrder ? { reverseOrder: true } : {}),
     ...(input.minDuration > 0 ? { rssMinDuration: input.minDuration } : {}),
   };
 }

@@ -32,6 +32,7 @@
   // youtube
   let youtubeUrl = $state("");
   let frameCover = $state(true);
+  let reverseOrder = $state(false);
   let youtubeMinDuration = $state(120);
 
   // podcast
@@ -70,7 +71,7 @@
     try {
       let config;
       if (kind === "youtube") {
-        config = buildYoutubeConfig({ ...common, url: youtubeUrl, frameCover, minDuration: youtubeMinDuration });
+        config = buildYoutubeConfig({ ...common, url: youtubeUrl, frameCover, reverseOrder, minDuration: youtubeMinDuration });
       } else if (kind === "podcast") {
         const input = {
           ...common,
@@ -139,6 +140,10 @@
       <label class="check">
         <input type="checkbox" bind:checked={frameCover} />
         <span>First frame of the first video as pack thumbnail<div class="help">Podcast videos often show a square artwork.</div></span>
+      </label>
+      <label class="check">
+        <input type="checkbox" bind:checked={reverseOrder} />
+        <span>Reverse the order<div class="help">For a playlist listed from the newest video. Can be changed later in the config without downloading anything again.</div></span>
       </label>
       <div class="field">
         <label for="yt-min">Skip the videos shorter than (seconds)</label>

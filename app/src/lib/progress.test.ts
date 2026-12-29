@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   describeProgress,
   initialProgress,
+  overallFraction,
   progressFraction,
   type ProgressEvent,
   reduceProgress,
@@ -51,5 +52,13 @@ describe("progress", () => {
     expect(state.zips).toEqual(["/out/a.zip"]);
     expect(progressFraction(state)).toBe(1);
     expect(describeProgress(state)).toBe("Done in 12 s");
+  });
+
+  it("overall progress : the mean of the runs, unknown if one is unknown", () => {
+    const half = run([{ type: "packs", total: 2 }, { type: "pack", index: 1, total: 2, name: "b" }]);
+    const done = run([{ type: "packs", total: 1 }, { type: "done", seconds: 1 }]);
+    expect(overallFraction([half, done])).toBe(0.75);
+    expect(overallFraction([half, initialProgress])).toBeNull();
+    expect(overallFraction([])).toBeNull();
   });
 });

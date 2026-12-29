@@ -228,7 +228,89 @@ fn write_config(app: AppHandle, name: String, content: String) -> Res<String> {
 
 #[tauri::command]
 fn delete_config(app: AppHandle, name: String) -> Res<()> {
-    fs::remove_file(config_path(&app, &name)?).map_err(err)
+    fs::remove_file(config_path(&app, &name)?).map_err(err)?;
+    let mut index = read_pack_index(&app);
+    if index.remove(&name).is_some() {
+        write_pack_index(&app, &index)?;
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// the packs made by each config : the zips reported by the runs of the app
+// ---------------------------------------------------------------------------------------------
+
+type PackIndex = HashMap<String, Vec<String>>;
+
+fn pack_index_path(app: &AppHandle) -> Res<PathBuf> {
+    Ok(app_dir(app)?.join("packs-index.json"))
+}
+
+fn read_pack_index(app: &AppHandle) -> PackIndex {
+    pack_index_path(app)
+        .ok()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn write_pack_index(app: &AppHandle, index: &PackIndex) -> Res<()> {
+    fs::write(pack_index_path(app)?, serde_json::to_string_pretty(index).map_err(err)?).map_err(err)
+}
+
+/// Remember the zips a run of the config made
+#[tauri::command]
+fn record_packs(app: AppHandle, config: String, zips: Vec<String>) -> Res<()> {
+    let mut index = read_pack_index(&app);
+    let known = index.entry(config).or_default();
+    for zip in zips {
+        if !known.contains(&zip) {
+            known.push(zip);
+        }
+    }
+    write_pack_index(&app, &index)
+}
+
+/// The index follows a renamed config
+#[tauri::command]
+fn move_pack_index(app: AppHandle, from: String, to: String) -> Res<()> {
+    let mut index = read_pack_index(&app);
+    if let Some(zips) = index.remove(&from) {
+        index.insert(to, zips);
+        write_pack_index(&app, &index)?;
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MadePack {
+    path: String,
+    size: u64,
+    modified: u64,
+}
+
+/// The zips each config made that are still on the disk, the most recent first
+#[tauri::command]
+fn made_packs(app: AppHandle) -> HashMap<String, Vec<MadePack>> {
+    read_pack_index(&app)
+        .into_iter()
+        .filter_map(|(config, zips)| {
+            let mut packs: Vec<MadePack> = zips
+                .into_iter()
+                .filter_map(|path| {
+                    let meta = fs::metadata(&path).ok().filter(|m| m.is_file())?;
+                    Some(MadePack {
+                        modified: modified_secs(Path::new(&path)),
+                        size: meta.len(),
+                        path,
+                    })
+                })
+                .collect();
+            packs.sort_by(|a, b| b.modified.cmp(&a.modified));
+            (!packs.is_empty()).then_some((config, packs))
+        })
+        .collect()
 }
 
 /// Copy a config file picked by the user in the configs folder
@@ -874,6 +956,9 @@ pub fn run() {
             read_config,
             write_config,
             delete_config,
+            record_packs,
+            move_pack_index,
+            made_packs,
             import_config,
             write_script,
             run_generator,

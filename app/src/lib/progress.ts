@@ -103,3 +103,11 @@ export function describeProgress(state: ProgressState): string {
   const pack = state.packs > 1 ? `Pack ${state.packIndex + 1}/${state.packs} · ` : "";
   return pack + (state.step ? STEP_LABELS[state.step] : "Preparing");
 }
+
+/** The progress of several runs together : the mean of their fractions, null if one is not known */
+export function overallFraction(states: ProgressState[]): number | null {
+  if (!states.length) return null;
+  const fractions = states.map(progressFraction);
+  if (fractions.some((f) => f === null)) return null;
+  return (fractions as number[]).reduce((sum, f) => sum + f, 0) / fractions.length;
+}
