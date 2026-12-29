@@ -8,6 +8,8 @@
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
+    "test:release": "node --test scripts/release.test.mjs",
+    "release:dry-run": "node scripts/release.mjs auto --dry-run",
     "tauri": "tauri",
     "tauri:dev": "tauri dev"
   },

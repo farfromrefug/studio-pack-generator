@@ -1,0 +1,184 @@
+name: Release app
+
+# Manual : Actions → Release app → Run workflow (from main).
+# Bumps the version of the desktop app (app/), updates app/CHANGELOG.md from the conventional
+# commits since the last app-v* tag, builds the installers on macOS, Linux and Windows and
+# publishes them in a GitHub release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump (auto : from the conventional commits since the last release)"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+      dry_run:
+        description: "Only show the next version and the changelog, release nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-app
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Version and changelog
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test the release script
+        run: node --test app/scripts/release.test.mjs
+
+      - name: Compute the version and write the changelog
+        id: release
+        env:
+          BUMP: ${{ inputs.bump }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=("$BUMP" --notes "$RUNNER_TEMP/notes.md")
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          node app/scripts/release.mjs "${args[@]}" >> "$GITHUB_OUTPUT"
+          {
+            echo "## $(grep '^tag=' "$GITHUB_OUTPUT" | cut -d= -f2)"
+            if [ "$DRY_RUN" = "true" ]; then echo "_Dry run : nothing was released._"; fi
+            echo
+            cat "$RUNNER_TEMP/notes.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check that the tag is free
+        if: ${{ !inputs.dry_run }}
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            echo "::error::The tag $TAG already exists"
+            exit 1
+          fi
+
+      - name: Commit, tag and create the draft release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app
+          git commit -m "chore(release): app v$VERSION"
+          git tag -a "$TAG" -m "Studio Pack Generator app v$VERSION"
+          git push origin HEAD:main "$TAG"
+          {
+            cat "$RUNNER_TEMP/notes.md"
+            echo
+            echo "### Install"
+            echo
+            echo "The installers are not signed : on macOS, right click → Open the first time (or \`xattr -dr com.apple.quarantine\` on the app); on Windows, SmartScreen → More info → Run anyway."
+            echo "The app runs the generator : install \`studio-pack-generator\`, ffmpeg and ImageMagick, see the README."
+          } > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$TAG" --draft --verify-tag \
+            --title "Studio Pack Generator app v$VERSION" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: prepare
+    if: ${{ !inputs.dry_run }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple silicon)
+            os: macos-latest
+            args: --target aarch64-apple-darwin
+            rust-target: aarch64-apple-darwin
+          - name: macOS (Intel)
+            os: macos-latest
+            args: --target x86_64-apple-darwin
+            rust-target: x86_64-apple-darwin
+          - name: Linux
+            os: ubuntu-22.04
+            args: ""
+            rust-target: ""
+          - name: Windows
+            os: windows-latest
+            args: ""
+            rust-target: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+          key: ${{ matrix.rust-target }}
+
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev
+
+      - name: Install the frontend dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Check and test the frontend
+        working-directory: app
+        run: |
+          npm run check
+          npm test
+
+      - name: Build and upload the installers
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          projectPath: app
+          tagName: ${{ needs.prepare.outputs.tag }}
+          releaseDraft: true
+          args: ${{ matrix.args }}
+
+  publish:
+    name: Publish the release
+    needs: [prepare, build]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          # the CLI releases (v*) stay the latest one of the repository
+          gh release edit "$TAG" --draft=false --latest=false

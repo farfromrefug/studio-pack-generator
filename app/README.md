@@ -40,3 +40,22 @@ npm test               # vitest : player, progress, templates
 npm run check          # svelte-check
 cd src-tauri && cargo test
 ```
+
+## Release
+
+The workflow [Release app](../.github/workflows/release-app.yml) (Actions → Release app → Run workflow, on `main`) :
+
+1. computes the next version from the last `app-v*` tag and the commits that touch `app/` : `bump`
+   is `auto` (breaking change → major, `feat` → minor, anything else → patch), `patch`, `minor` or
+   `major`. Without a previous release, `auto` releases the version of the files (first release).
+2. writes it in `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` and
+   `Cargo.lock`, adds the section to [CHANGELOG.md](CHANGELOG.md), commits `chore(release): app vX.Y.Z`
+   on `main` and pushes the tag `app-vX.Y.Z`.
+3. builds the installers (macOS Apple silicon and Intel, Linux, Windows) in a draft GitHub release,
+   then publishes it. The release of the CLI (`v*` tags) stays the latest one of the repository.
+
+`dry_run` only prints the next version and the changelog in the summary of the run. Locally :
+`npm run release:dry-run` (and `npm run test:release` for the tests of the script).
+The commits must follow the [conventional commits](https://www.conventionalcommits.org) :
+`feat(app): …`, `fix(app): …`, `feat(app)!: …` for a breaking change.
+The installers are not signed (macOS : right click → Open the first time).
