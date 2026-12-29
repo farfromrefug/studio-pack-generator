@@ -58,7 +58,7 @@ async function runSpg(opt: StudioPackGenerator) {
 function getAccessControlAllowOrigin(request: Request): Record<string, string> {
   const origin = request.headers.get("Origin");
   if ((origin ?? "").startsWith("http://localhost:")) {
-    return { "Access-Control-Allow-Origin": (origin ?? "http://localhost") };
+    return { "Access-Control-Allow-Origin": origin ?? "http://localhost" };
   } else {
     return {};
   }
@@ -337,7 +337,9 @@ class StudioPackGeneratorGui {
       for (const file of Object.values(this.#assets ?? {})) {
         if (file.route?.exec(request.url)) {
           const headers = { "Content-Type": file.type };
-          return new Response(file.content, { status: 200, headers });
+          const body = new ArrayBuffer(file.content.byteLength);
+          new Uint8Array(body).set(file.content);
+          return new Response(body, { status: 200, headers });
         }
       }
       if (this.#wsRoute.exec(request.url)) {

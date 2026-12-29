@@ -16,6 +16,7 @@ import i18next from "https://deno.land/x/i18next@v23.15.1/index.js";
 import { join } from "@std/path";
 import { exists } from "@std/fs";
 import type { StudioPackGenerator } from "../studio_pack_generator.ts";
+import { sprintf } from "@std/fmt/printf";
 import { recordGenerated } from "../utils/redo.ts";
 import { emitProgress, warn } from "../utils/progress.ts";
 
@@ -121,6 +122,10 @@ export async function genMissingItems(
           try {
             const metadata = JSON.parse(await Deno.readTextFile(metadataPath));
             title = metadata?.title ?? title;
+            if (metadata.episode != undefined) {
+              // we add the episode number to the tts/image for easy reading on the lunii
+              title = sprintf(opt.i18n?.["episode"] || i18next.t("episode"), metadata.episode) + title;
+            }
           } catch (error) {
             console.error(
               `error reading json metadata: ${metadataPath}`,

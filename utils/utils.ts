@@ -6,7 +6,7 @@ import { getFfmpegCommand } from "./external_commands.ts";
 import { readDominantColor } from "./dominant_color.ts";
 import type { StudioPackGenerator } from "../studio_pack_generator.ts";
 
-export const extensionRegEx = /\.([^.?]+)(\?.*)?$/i;
+export const extensionRegEx = /\.([^./?]+)(\?.*)?$/i;
 export const folderAudioItemRegEx = /^0-item\.(ogg|opus|wav|mp3|m4a)$/i;
 export const nightModeAudioItemRegEx = /^0-night-mode\.(ogg|opus|wav|mp3|m4a)$/i;
 export const folderImageItemRegEx = /^0-item\.(png|jpg|jpeg|bmp)$/i;
@@ -41,9 +41,7 @@ export function getExtension(name: string | undefined): string {
 }
 
 export function getFolderAudioItem(folder: Folder) {
-  const file = folder.files.find((f) =>
-    folderAudioItemRegEx.test(f.name)
-  ) as File;
+  const file = folder.files.find((f) => folderAudioItemRegEx.test(f.name)) as File;
   if (file) {
     return {
       assetName: `${file.sha1}.${getExtension(file.name)}`,
@@ -55,9 +53,7 @@ export function getFolderAudioItem(folder: Folder) {
 }
 
 export function getNightModeAudioItem(folder: Folder) {
-  const file = folder.files.find((f) =>
-    nightModeAudioItemRegEx.test(f.name)
-  ) as File;
+  const file = folder.files.find((f) => nightModeAudioItemRegEx.test(f.name)) as File;
   if (file) {
     return `${file.sha1}.${getExtension(file.name)}`;
   } else {
@@ -66,9 +62,7 @@ export function getNightModeAudioItem(folder: Folder) {
 }
 
 export function getFolderImageItem(folder: Folder) {
-  const file = folder.files.find((f) =>
-    folderImageItemRegEx.test(f.name)
-  ) as File;
+  const file = folder.files.find((f) => folderImageItemRegEx.test(f.name)) as File;
   if (file) {
     return {
       assetName: `${file.sha1}.${getExtension(file.name)}`,
@@ -157,15 +151,11 @@ export function firstStoryFile(folder: Folder) {
 }
 
 export function convertPath(path: string, opt: StudioPackGenerator) {
-  return Deno.build.os === "windows" && !opt.skipWsl
-    ? convWindowsWslPath(path)
-    : path;
+  return Deno.build.os === "windows" && !opt.skipWsl ? convWindowsWslPath(path) : path;
 }
 
 export function convWindowsWslPath(path: string, cwd?: string): string {
-  const groups = /^[a-z]:/i.test(path)
-    ? /(^.)(.*)$/.exec(path)
-    : /(^.)(.*)$/.exec((cwd || Deno.cwd()) + "/" + path);
+  const groups = /^[a-z]:/i.test(path) ? /(^.)(.*)$/.exec(path) : /(^.)(.*)$/.exec((cwd || Deno.cwd()) + "/" + path);
   return (
     "/mnt/" +
     groups?.[1].toLowerCase() +
@@ -279,8 +269,6 @@ export function groupBy<T>(
 
 export function getSpgDirPath() {
   return $.path(
-    Deno.mainModule.includes("deno-compile")
-      ? Deno.execPath()
-      : Deno.mainModule,
+    Deno.mainModule.includes("deno-compile") ? Deno.execPath() : Deno.mainModule,
   ).resolve("..");
 }

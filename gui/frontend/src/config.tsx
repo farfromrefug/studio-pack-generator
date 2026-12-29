@@ -33,19 +33,18 @@ export function Config({
     (type: string) => (event: ChangeEvent<HTMLInputElement>) =>
       setOpt({
         ...opt,
-        [type]:
-          (event.target as HTMLInputElement)?.checked ??
+        [type]: (event.target as HTMLInputElement)?.checked ??
           (event.target as HTMLInputElement)?.value,
       }),
-    [opt]
+    [opt],
   );
   console.log({ opt });
   const [expanded, setExpanded] = useState(false);
   const ttsType = opt.useOpenAiTts
     ? "openAI"
     : opt.useCoquiTts
-      ? "coqui"
-      : "os";
+    ? "coqui"
+    : "os";
   const onTtsChange = (event: any) => {
     switch (event.target.value) {
       case "os":
@@ -70,6 +69,17 @@ export function Config({
         });
         break;
     }
+  };
+  const onThumbnailTransformsChange = (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    setOpt({
+      ...opt,
+      thumbnailTransforms: (event.target as HTMLInputElement).value
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean),
+    });
   };
 
   return (
@@ -222,31 +232,43 @@ export function Config({
             value={opt.imageItemGenFont || ""}
             onChange={update("imageItemGenFont")}
             label="Font used for image item generation"
-          ></TextField>
+          >
+          </TextField>
+          <TextField
+            variant="standard"
+            value={(opt.thumbnailTransforms ?? []).join(", ")}
+            onChange={onThumbnailTransformsChange}
+            label="Thumbnail transforms, comma separated"
+          >
+          </TextField>
           <TextField
             variant="standard"
             value={opt.lang || ""}
             onChange={update("lang")}
             label="The lang used to generate menu and items. Auto detected by default"
-          ></TextField>
+          >
+          </TextField>
           <TextField
             variant="standard"
             value={opt.seekStory || ""}
             onChange={update("seekStory")}
             label="Cut the beginning of stories: 'HH:mm:ss' format or 'N' sec"
-          ></TextField>
+          >
+          </TextField>
           <TextField
             variant="standard"
             value={opt.outputFolder || ""}
             onChange={update("outputFolder")}
             label="Zip output folder"
-          ></TextField>
+          >
+          </TextField>
           <TextField
             variant="standard"
             value={opt.ttsCachePath || ""}
             onChange={update("ttsCachePath")}
             label="Path to the TTS cache"
-          ></TextField>
+          >
+          </TextField>
 
           <FormControl style={{ gridColumn: "1 / 3" }}>
             <FormLabel id="tts-label">
@@ -280,7 +302,8 @@ export function Config({
                 value={opt.openAiApiKey || ""}
                 onChange={update("openAiApiKey")}
                 label="The OpenAI API key"
-              ></TextField>
+              >
+              </TextField>
 
               <FormControl fullWidth sx={{ m: 1, minWidth: 120 }}>
                 <InputLabel id="openAiModel-label">OpenAi model</InputLabel>

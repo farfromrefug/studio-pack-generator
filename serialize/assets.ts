@@ -22,7 +22,9 @@ export function getSha1sMap(
 ): Sha1Map {
   folder.files.forEach((f) => {
     if (isFile(f)) {
-      map[(f as File).sha1] = join(path, f.name);
+      if (!f.name.endsWith('.bak') && !f.name.endsWith('.m4a')) {
+        map[(f as File).sha1] = join(path, f.name);
+      }
     } else {
       getSha1sMap(f as Folder, join(path, f.name), map);
     }

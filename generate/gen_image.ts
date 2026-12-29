@@ -1,7 +1,19 @@
 import { green, yellow } from "@std/fmt/colors";
+import { writeFile } from 'node:fs/promises';
 import $ from "@david/dax";
+import { removeBackground } from '@imgly/background-removal-node';
 
 import { getConvertCommand } from "../utils/external_commands.ts";
+
+export const THUMBNAIL_TRANSFORMS = [
+  "invert",
+  "removeBackground",
+  "addTitle",
+] as const;
+export type ThumbnailTransformName = typeof THUMBNAIL_TRANSFORMS[number];
+export type ThumbnailTransform =
+  | ThumbnailTransformName
+  | `${ThumbnailTransformName}?${string}`;
 
 const FONT_EXT = /\.(ttf|otf|ttc)$/i;
 const FALLBACK_FONTS = ["arial", "helvetica", "dejavusans", "liberationsans"];
@@ -107,22 +119,100 @@ async function runGenerateImage(
   const convertCommand = await getConvertCommand();
   const cmd = [
     convertCommand[0],
-    ...(convertCommand.splice(1)),
+    ...convertCommand.slice(1),
     ...Object.keys(args).map((k) => [`-${k}`, args[k]]).flat(),
     `caption:${title}`,
     outputPath,
   ];
   await $`${cmd}`.noThrow();
 }
+
 export async function convertImage(inputPath: string, outputPath: string) {
   console.log(green(`convert image ${inputPath} to ${outputPath}`));
 
   const convertCommand = await getConvertCommand();
   const cmd = [
     convertCommand[0],
-    ...(convertCommand.splice(1)),
+    ...convertCommand.slice(1),
     inputPath,
     outputPath,
   ];
   await $`${cmd}`.noThrow();
+}
+
+function getTransformParams(transform: ThumbnailTransform): {
+  name: ThumbnailTransformName;
+  params: URLSearchParams;
+} {
+  const [name, query = ""] = transform.split("?", 2);
+  if (!THUMBNAIL_TRANSFORMS.includes(name as ThumbnailTransformName)) {
+    throw new Error(
+      `Unknown thumbnail transform "${name}". Known transforms: ${
+        THUMBNAIL_TRANSFORMS.join(", ")
+      }`,
+    );
+  }
+  return {
+    name: name as ThumbnailTransformName,
+    params: new URLSearchParams(query),
+  };
+}
+
+export async function applyThumbnailTransforms(
+  inputPath: string,
+  outputPath: string,
+  transforms: ThumbnailTransform[],
+  title: string,
+  fontName: string,
+) {
+  console.log(green(`transform thumbnail ${inputPath} to ${outputPath}`));
+
+  const convertCommand = await getConvertCommand();
+  
+  for (let index = 0; index < transforms.length; index++) {
+    const transform =  transforms[index]
+    const stepInputPath = index === 0 ? inputPath : outputPath
+    const { name, params } = getTransformParams(transform);
+    const cmd = [
+      convertCommand[0],
+      ...convertCommand.slice(1),
+      stepInputPath,
+    ];
+    switch (name) {
+      case "invert":
+        cmd.push("-negate");
+        break;
+      case "removeBackground":
+        const blob = await removeBackground(stepInputPath, {model:'small', proxyToWorker: true});
+        await writeFile(outputPath, Buffer.from(await blob.arrayBuffer()))
+        console.log('did remove background',stepInputPath,outputPath);
+        continue;
+      case "addTitle":
+        const width= await $`identify -format '%w' ${stepInputPath}`.noThrow().text();
+        const pointSize = (( width * 65 / 1000 )) + ''
+        cmd.push(
+          "(",
+          "-size",
+          params.get("size") ?? `${width}x`,
+          "-fill",
+          params.get("fill") ?? "white",
+          "-background",
+          params.get("background") ?? "#00000080",
+          "-font",
+          params.get("font") ?? fontName,
+          "-pointsize",
+          params.get("pointsize") ?? pointSize,
+          `caption:${params.get("title") ?? title}`,
+          ")",
+          "-gravity",
+          params.get("gravity") ?? "south",
+          "-composite",
+        );
+        break;
+    }
+    cmd.push(outputPath);
+    await $`${cmd}`.noThrow();
+    console.log(`did apply ${name}`,stepInputPath,outputPath);
+  }
+
 }

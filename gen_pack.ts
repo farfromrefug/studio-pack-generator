@@ -25,7 +25,7 @@ import {
   isFolder,
 } from "./utils/utils.ts";
 import { getLang, initI18n } from "./utils/i18n.ts";
-import { convertImageOfFolder } from "./utils/convert_image.ts";
+import { convertImageOfFolder, transformImageOfFolder } from "./utils/convert_image.ts";
 import $ from "@david/dax";
 import type { StudioPackGenerator } from "./studio_pack_generator.ts";
 
@@ -167,7 +167,9 @@ export async function generatePack(opt: StudioPackGenerator) {
       }
       emitProgress({ type: "step", step: "convert-images", pack: packIndex });
       if (!opt.skipImageConvert) {
-        await convertImageOfFolder(storyPath, folder);
+        await convertImageOfFolder(storyPath, folder, opt);
+      } else if (!opt.skipImageTransforms) {
+        await transformImageOfFolder(storyPath, folder, opt);
       }
       const { kept } = await finishRedo(storyPath);
       if (kept.length) {

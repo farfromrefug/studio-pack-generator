@@ -16,8 +16,9 @@ import { PackExtractor } from "./extract_pack.ts";
 import { openGui } from "./gui/gui.ts";
 import { generatePack } from "./gen_pack.ts";
 import type { CustomModule } from "./types.ts";
-import { GROUP_BY_MODES, type GroupByMode } from "./generate/tags_group.ts";
 import { OPEN_AI_MODELS, OPEN_AI_VOICES } from "./types.ts";
+import type { ThumbnailTransform } from "./generate/gen_image.ts";
+import { GROUP_BY_MODES, type GroupByMode } from "./generate/tags_group.ts";
 
 // CLI of https://github.com/jersou/studio-pack-generator
 
@@ -67,46 +68,6 @@ export class StudioPackGenerator {
   @help("skip image convert")
   skipImageConvert = false;
 
-  @alias("a")
-  @help("skip audio item generation")
-  skipAudioItemGen = false;
-
-  @alias("m")
-  @help("skip extract item image from story mp3")
-  skipExtractImageFromMp3 = false;
-
-  @alias("i")
-  @help("skip image item generation")
-  skipImageItemGen = false;
-
-  @help("font used for image item generation")
-  imageItemGenFont = "Arial";
-
-  @help("gen thumbnail from first item instead of first chapter")
-  thumbnailFromFirstItem = false;
-
-  @help("skip all except download RSS files")
-  @alias("s")
-  skipNotRss = false;
-
-  @help("RSS will be split in parts of N length")
-  rssSplitLength = 10;
-
-  @help("RSS create different packs per season")
-  rssSplitSeasons = false;
-
-  @help("add RSS episode number to stages")
-  rssEpisodeNumbers = false;
-
-  @help("RSS (and --youtube) min episode duration, in seconds")
-  rssMinDuration = 0;
-
-  @help("Use rss items subtitle as title")
-  rssUseSubtitleAsTitle = false;
-
-  @help("Use rss image (first item with image) as thumbnail")
-  rssUseImageAsThumbnail = false;
-
   @help("crop the item images to fill the 320x240 screen instead of adding black borders")
   cropImages = false;
 
@@ -133,6 +94,57 @@ export class StudioPackGenerator {
     "don't compare the options with the ones of the previous run : by default the images / spoken titles / audio conversion are made again when their options changed",
   )
   skipRedoDetect = false;
+
+  @help("skip image transforms")
+  skipImageTransforms = false;
+
+  @alias("a")
+  @help("skip audio item generation")
+  skipAudioItemGen = false;
+
+  @alias("m")
+  @help("skip extract item image from story mp3")
+  skipExtractImageFromMp3 = false;
+
+  @alias("i")
+  @help("skip image item generation")
+  skipImageItemGen = false;
+
+  @help("font used for image item generation")
+  imageItemGenFont = "Arial";
+
+  @help("gen thumbnail from first item instead of first chapter")
+  thumbnailFromFirstItem = false;
+
+  @type("array")
+  @help("stories thumbnail image transforms: invert, removeBackground, addTitle")
+  thumbnailTransforms: ThumbnailTransform[] = [];
+
+  @type("array")
+  @help("trss humbnail image transforms: invert, removeBackground, addTitle")
+  rssThumbnailTransforms: ThumbnailTransform[] = [];
+
+  @help("skip all except download RSS files")
+  @alias("s")
+  skipNotRss = false;
+
+  @help("RSS will be split in parts of N length")
+  rssSplitLength = 10;
+
+  @help("RSS create different packs per season")
+  rssSplitSeasons = false;
+
+  @help("add RSS episode number to stages")
+  rssEpisodeNumbers = false;
+
+  @help("RSS (and --youtube) min episode duration, in seconds")
+  rssMinDuration = 0;
+
+  @help("Use rss items subtitle as title")
+  rssUseSubtitleAsTitle = false;
+
+  @help("Use rss image (first item with image) as thumbnail")
+  rssUseImageAsThumbnail = false;
 
   @help(
     "the story path is a YouTube playlist (or video) URL : the audio is downloaded with yt-dlp, one chapter per video, marked as podcast",

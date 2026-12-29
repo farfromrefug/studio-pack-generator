@@ -4,6 +4,7 @@ import { yellow } from "@std/fmt/colors";
 import $ from "@david/dax";
 
 const en = {
+  episode: "Episode %d: ",
   season: "Season %d",
   special: "Special",
   partQuestion: "Choose your part",
@@ -14,6 +15,7 @@ const en = {
   NightModeTransition: "Want to listen to a new story?",
 };
 const fr = {
+  episode: "Episode %d: ",
   season: "Saison %d",
   special: "Hors-Série",
   partQuestion: "Choisis ta partie",

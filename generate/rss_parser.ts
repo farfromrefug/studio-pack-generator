@@ -15,7 +15,7 @@ import { parse } from "@libs/xml";
 import i18next from "https://deno.land/x/i18next@v23.15.1/index.js";
 import { sprintf } from "@std/fmt/printf";
 import type { File, Metadata } from "../serialize/serialize-types.ts";
-import { convertImage } from "./gen_image.ts";
+import { applyThumbnailTransforms, convertImage } from "./gen_image.ts";
 import type { StudioPackGenerator } from "../studio_pack_generator.ts";
 
 export type Rss = {
@@ -87,15 +87,14 @@ async function getFolderWithUrlFromRssUrl(
     podcast: true, // can be used by players to know if that pack is a podcast
   } as Metadata;
   if (opt.rssMinDuration > 0) {
-    rss.item = (rss.item).filter((i) => {
+    rss.item = rss.item.filter((i) => {
       const duration = i["itunes:duration"];
       if (duration) {
         return (
           (typeof duration === "string"
             ? duration.split(":")
               .reduce(
-                (acc, val, index) =>
-                  acc + Math.pow(60, 2 - index) * parseInt(val, 10),
+                (acc, val, index) => acc + Math.pow(60, 2 - index) * parseInt(val, 10),
                 0,
               )
             : duration) >= opt.rssMinDuration
@@ -113,9 +112,7 @@ async function getFolderWithUrlFromRssUrl(
       const season = item["itunes:season"] ?? item["podcast:season"] ?? 0;
       return season + "";
     });
-    const sorted = Object.entries(grouped).sort((a, b) =>
-      a[0].localeCompare(b[0])
-    );
+    const sorted = Object.entries(grouped).sort((a, b) => a[0].localeCompare(b[0]));
     seasonIds = sorted.map((i) => i[0]);
     // we sort based on season. Season 0 will be items without a rss season => specials
     rssItems = sorted.map((i) => i[1]);
@@ -128,12 +125,10 @@ async function getFolderWithUrlFromRssUrl(
   const fss: FolderWithUrlOrData[] = rssItems.map((items, index) => {
     const name = rssItems.length > 1
       ? `${rssName} ${
-        seasonIds[index] === "0"
-          ? opt.i18n?.["special"] || i18next.t("special")
-          : sprintf(
-            opt.i18n?.["season"] || i18next.t("season"),
-            seasonIds[index],
-          )
+        seasonIds[index] === "0" ? opt.i18n?.["special"] || i18next.t("special") : sprintf(
+          opt.i18n?.["season"] || i18next.t("season"),
+          seasonIds[index],
+        )
       }`
       : rssName;
     return {
@@ -160,8 +155,8 @@ async function getFolderWithUrlFromRssUrl(
     if (imgUrl) {
       fs.files.push({
         name: opt.skipImageConvert
-          ? `0-item.${getExtension(imgUrl)}`
-          : `0-item-to-resize.${getExtension(imgUrl)}`,
+          ? `0-item.${(getExtension(imgUrl) || "jpg")}`
+          : `0-item-to-resize.${(getExtension(imgUrl) || "jpg")}`,
         url: imgUrl,
         sha1: "",
       });
@@ -206,13 +201,29 @@ async function getFolderOfStories(
     files: (
       await Promise.all(
         items.map(async (item, index) => {
-        const itemFileName = opt.customModule?.fetchRssItemFileName
-          ? await opt.customModule?.fetchRssItemFileName(item, opt)
-          : getItemFileName(item, opt);
-        const itemUrl = opt.customModule?.fetchRssItemUrl
-          ? await opt.customModule?.fetchRssItemUrl(item, opt)
-          : item.enclosure["@url"];
-        const itemFiles = [
+          let itemFileName = opt.customModule?.fetchRssItemFileName
+            ? await opt.customModule?.fetchRssItemFileName(item, opt)
+            : getItemFileName(item, opt);
+          const metadata = {
+            ...item,
+            title: opt.customModule?.fetchRssItemTitle
+              ? await opt.customModule?.fetchRssItemTitle(item, opt)
+              : (opt.rssUseSubtitleAsTitle && item["itunes:subtitle"]) ||
+                item.title,
+            episode: item["itunes:episode"] ||
+              item["podcast:episode"] ||
+              deltaIndex + index + 1,
+          };
+
+          // we use the episode number if possible to ensure items are in the right order
+          if (metadata.episode != undefined) {
+            itemFileName = String(metadata.episode).padStart(3, "0") + " " +
+              itemFileName;
+          }
+          const itemUrl = opt.customModule?.fetchRssItemUrl
+            ? await opt.customModule?.fetchRssItemUrl(item, opt)
+            : item.enclosure["@url"];
+          const itemFiles = [
             {
               name: itemFileName,
               url: fixUrl(itemUrl),
@@ -221,16 +232,7 @@ async function getFolderOfStories(
             {
               name: getNameWithoutExt(itemFileName) +
                 "-metadata.json",
-              data: {
-                ...item,
-                title: opt.customModule?.fetchRssItemTitle
-                  ? await opt.customModule?.fetchRssItemTitle(item, opt)
-                  : (opt.rssUseSubtitleAsTitle && item["itunes:subtitle"]) ||
-                    item.title,
-                episode: item["itunes:episode"] ||
-                  item["podcast:episode"] ||
-                  deltaIndex + index + 1,
-              },
+              data: metadata,
               sha1: "",
             },
           ];
@@ -239,11 +241,7 @@ async function getFolderOfStories(
             : item["itunes:image"]?.["@href"];
           if (!opt.skipRssImageDl && imageUrl) {
             itemFiles.push({
-              name: `${getNameWithoutExt(itemFileName)}.item.${
-                getExtension(
-                  imageUrl,
-                )
-              }`,
+              name: `${getNameWithoutExt(itemFileName)}.item.${getExtension(imageUrl) || "jpg"}`,
               url: imageUrl,
               sha1: "",
             });
@@ -260,7 +258,7 @@ async function getFolderParts(
   items: RssItem[],
   opt: StudioPackGenerator,
 ): Promise<FolderWithUrlOrData> {
-  const partCount = Math.ceil(items.length / 10);
+  const partCount = Math.ceil(items.length / (opt.rssSplitLength ?? 10));
   const parts: RssItem[][] = [];
   for (let i = 0; i < partCount; i++) {
     const partSize = Math.floor(items.length / (partCount - i));
@@ -308,11 +306,15 @@ async function writeFileWithUrl(
   const filePath = join(parentPath, fileWithUrlOrData.name);
   console.log(blue(`Download ${fileWithUrlOrData.url}\n    → ${filePath}`));
 
-  if (await exists(filePath)) {
+  if (await exists(filePath) || (filePath.endsWith(".m4a") && await exists(filePath + ".bak"))) {
     console.log(green(`   → skip`));
   } else if (fileWithUrlOrData.url) {
     if (opt.customModule?.writeFileWithUrl) {
-      await opt.customModule?.writeFileWithUrl(fileWithUrlOrData.url, filePath, opt);
+      await opt.customModule?.writeFileWithUrl(
+        fileWithUrlOrData.url,
+        filePath,
+        opt,
+      );
     } else if (fileWithUrlOrData.url.startsWith("http")) {
       const resp = await fetch(fileWithUrlOrData.url);
       const file = await Deno.open(filePath, { create: true, write: true });
@@ -347,16 +349,30 @@ export async function downloadRss(
     await writeFolderWithUrl(fs, parentPath, opt);
     const storyPath = join(parentPath, fs.name);
     if (fs.thumbnailUrl) {
-      const thumbnailFileName = `thumbnail.${getExtension(fs.thumbnailUrl)}`;
+      const thumbnailTransforms = opt.rssThumbnailTransforms ?? [];
+      const shouldTransform = thumbnailTransforms.length > 0;
+      const thumbnailFileName = shouldTransform
+        ? `thumbnail-source.${(getExtension(fs.thumbnailUrl) || "jpg")}`
+        : `thumbnail.${(getExtension(fs.thumbnailUrl) || "jpg")}`;
+      const thumbnailPath = join(storyPath, thumbnailFileName);
       const resp = await fetch(fs.thumbnailUrl);
-      const file = await Deno.open(join(storyPath, thumbnailFileName), {
+      const file = await Deno.open(thumbnailPath, {
         create: true,
         write: true,
       });
       await resp.body?.pipeTo(file.writable);
-      if (!thumbnailFileName.endsWith(".png")) {
+      if (shouldTransform) {
+        await applyThumbnailTransforms(
+          thumbnailPath,
+          join(storyPath, "thumbnail.png"),
+          thumbnailTransforms,
+          fs.metadata?.title ?? fs.name,
+          opt.imageItemGenFont,
+        );
+        await Deno.remove(thumbnailPath);
+      } else if (!thumbnailFileName.endsWith(".png")) {
         await convertImage(
-          join(storyPath, thumbnailFileName),
+          thumbnailPath,
           join(storyPath, "thumbnail.png"),
         );
       }
