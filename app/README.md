@@ -54,6 +54,8 @@ The workflow [Release app](../.github/workflows/release-app.yml) (Actions → Re
 3. builds the installers (macOS Apple silicon and Intel, Linux, Windows) in a draft GitHub release,
    then publishes it. The release of the CLI (`v*` tags) stays the latest one of the repository.
 
+`runner` builds the macOS installers on the self-hosted runner (label `self-hosted-mbpro`) instead of
+the GitHub ones : it needs node 22+, rustup and Xcode installed, and the runner registered for the repository.
 `dry_run` only prints the next version and the changelog in the summary of the run. Locally :
 `npm run release:dry-run` (and `npm run test:release` for the tests of the script).
 The commits must follow the [conventional commits](https://www.conventionalcommits.org) :

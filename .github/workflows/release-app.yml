@@ -17,6 +17,10 @@ on:
         description: "Only show the next version and the changelog, release nothing"
         type: boolean
         default: false
+      runner:
+        description: "Build the macOS installers on the self-hosted macOS runner"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -107,10 +111,12 @@ jobs:
         include:
           - name: macOS (Apple silicon)
             os: macos-latest
+            macos: true
             args: --target aarch64-apple-darwin
             rust-target: aarch64-apple-darwin
           - name: macOS (Intel)
             os: macos-latest
+            macos: true
             args: --target x86_64-apple-darwin
             rust-target: x86_64-apple-darwin
           - name: Linux
@@ -121,26 +127,37 @@ jobs:
             os: windows-latest
             args: ""
             rust-target: ""
-    runs-on: ${{ matrix.os }}
+    # the self-hosted runner builds the macOS installers when asked, with its own toolchain
+    runs-on: ${{ (inputs.runner && matrix.macos) && 'self-hosted-mbpro' || matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.tag }}
 
+      # On the self-hosted runner : node (>= 22), rust (rustup) and Xcode must already be installed
       - uses: actions/setup-node@v4
+        if: ${{ !(inputs.runner && matrix.macos) }}
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
 
       - uses: dtolnay/rust-toolchain@stable
+        if: ${{ !(inputs.runner && matrix.macos) }}
         with:
           targets: ${{ matrix.rust-target }}
 
       - uses: swatinem/rust-cache@v2
+        if: ${{ !(inputs.runner && matrix.macos) }}
         with:
           workspaces: app/src-tauri -> target
           key: ${{ matrix.rust-target }}
+
+      - name: Rust target of the self-hosted runner
+        if: ${{ inputs.runner && matrix.macos }}
+        run: |
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" target add ${{ matrix.rust-target }}
 
       - name: Linux dependencies
         if: runner.os == 'Linux'
