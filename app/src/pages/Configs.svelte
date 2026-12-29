@@ -102,8 +102,60 @@
     }
   }
 
-  async function duplicate() {
-    if (loaded) await create(text, loaded.replace(/\.json$/, "") + "-copy");
+  // the name asked for a duplicate or a rename : an inline field, window.prompt is not available
+  let naming = $state<{ mode: "duplicate" | "rename"; value: string } | null>(null);
+
+  function startNaming(mode: "duplicate" | "rename") {
+    if (!loaded) return;
+    const stem = loaded.replace(/\.json$/, "");
+    naming = { mode, value: mode === "duplicate" ? `${stem}-copy` : stem };
+  }
+
+  function typedName(value: string): string | null {
+    const stem = value.trim().replace(/\.json$/i, "");
+    if (!stem || /[\\/]/.test(stem) || stem.startsWith(".")) {
+      app.show("Invalid name : no slash, not empty, no leading dot", "error");
+      return null;
+    }
+    const name = `${stem}.json`;
+    if (app.configs.some((c) => c.name.toLowerCase() === name.toLowerCase() && c.name !== loaded)) {
+      app.show(`${name} already exists`, "error");
+      return null;
+    }
+    if (naming?.mode === "duplicate" && name === loaded) {
+      app.show("Give another name", "error");
+      return null;
+    }
+    return name;
+  }
+
+  async function applyNaming() {
+    if (!naming || !loaded) return;
+    const name = typedName(naming.value);
+    if (!name) return;
+    if (jsonError) {
+      app.show(`Invalid JSON : ${jsonError}`, "error");
+      return;
+    }
+    try {
+      if (naming.mode === "rename") {
+        if (name === loaded) {
+          naming = null;
+          return;
+        }
+        await api.writeConfig(name, text);
+        await api.deleteConfig(loaded);
+        saved = text;
+        loaded = name;
+      } else {
+        await api.writeConfig(name, text);
+      }
+      naming = null;
+      await app.refreshConfigs();
+      app.selectedConfig = name;
+    } catch (e) {
+      app.fail(e);
+    }
   }
 
   async function remove() {
@@ -172,7 +224,8 @@
             </div>
           </div>
           <div class="actions">
-            <button onclick={duplicate}>Duplicate</button>
+            <button onclick={() => startNaming("rename")}>Rename</button>
+            <button onclick={() => startNaming("duplicate")}>Duplicate</button>
             <button class="danger" onclick={remove}>Delete</button>
             <button disabled={!dirty} onclick={save}>Save</button>
             <button class={{ active: showRedo || redoFlags.length > 0 }} onclick={() => (showRedo = !showRedo)}>
@@ -183,6 +236,23 @@
             </button>
           </div>
         </div>
+        {#if naming}
+          <form
+            class="panel"
+            style="display: flex; background: var(--panel-2); margin-bottom: 12px; gap: 8px; align-items: center"
+            onsubmit={(e) => {
+              e.preventDefault();
+              applyNaming();
+            }}
+          >
+            <strong>{naming.mode === "rename" ? "Rename" : "Duplicate as"}</strong>
+            <!-- svelte-ignore a11y_autofocus -->
+            <input type="text" autofocus bind:value={naming.value} style="flex: 1" />
+            <span class="muted">.json</span>
+            <button type="submit" class="primary">{naming.mode === "rename" ? "Rename" : "Duplicate"}</button>
+            <button type="button" onclick={() => (naming = null)}>Cancel</button>
+          </form>
+        {/if}
         {#if showRedo}
           <div class="panel" style="background: var(--panel-2); margin-bottom: 12px">
             <strong>Make again, for the next run</strong>
