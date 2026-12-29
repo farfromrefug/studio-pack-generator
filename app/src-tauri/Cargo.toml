@@ -1,6 +1,6 @@
 [package]
 name = "studio-pack-generator-app"
-version = "0.1.0"
+version = "0.1.1"
 description = "Desktop app of the Studio Pack Generator"
 edition = "2021"
 publish = false
