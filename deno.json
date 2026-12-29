@@ -17,8 +17,10 @@
     "update-changelog": "conventional-changelog -p conventionalcommits --same-file  -i CHANGELOG.md -k deno.json && deno task fmt",
     "update-frontend-assets": "cd gui/frontend && npm run build && ../gui.ts updateAssets"
   },
+  "npmOverrides": {
+    "sharp": "0.34.5"
+  },
   "imports": {
-    "uuid-by-string": "npm:uuid-by-string",
     "@david/dax": "jsr:@david/dax@^0.42.0",
     "@dbushell/audio-duration": "jsr:@dbushell/audio-duration@^0.6.0",
     "@es-toolkit/es-toolkit": "jsr:@es-toolkit/es-toolkit@^1.23.0",
@@ -32,7 +34,7 @@
     "@std/io": "jsr:@std/io@^0.224.9",
     "@std/media-types": "jsr:@std/media-types@^1.0.3",
     "@std/path": "jsr:@std/path@^1.0.6",
-    "@zip-js/zip-js": "jsr:@zip-js/zip-js@^2.7.52/data-uri"
+    "@zip-js/zip-js": "jsr:@zip-js/zip-js@^2.7.52"
   },
   "exports": "./studio_pack_generator.ts",
   "publish": {
@@ -41,5 +43,9 @@
       "gui/frontend/src",
       "test_data/"
     ]
+  },
+  "allowScripts": {
+    "allow": ["npm:sharp@0.34.5"],
+    "deny": ["npm:onnxruntime-node@1.17.3"]
   }
 }
