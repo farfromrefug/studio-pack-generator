@@ -290,10 +290,84 @@ struct MadePack {
     modified: u64,
 }
 
-/// The zips each config made that are still on the disk, the most recent first
+/// The folders of the generator under `root` (up to 3 levels) : the ones with a 0-config.json
+fn work_folders(root: &Path, depth: u32, found: &mut Vec<PathBuf>) {
+    if root.join("0-config.json").is_file() {
+        found.push(root.to_path_buf());
+    }
+    if depth == 0 {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(root) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') || name == "node_modules" || !entry.path().is_dir() {
+            continue;
+        }
+        work_folders(&entry.path(), depth - 1, found);
+    }
+}
+
+/// The zips a config made before the app recorded them : the work folder of a run keeps the
+/// options of the run (0-config.json), its name is the beginning of the name of the zip.
+fn discover_zips(output_folder: &Path, story_path: Option<&str>, config_name: &str) -> Vec<String> {
+    let mut folders = vec![];
+    work_folders(output_folder, 2, &mut folders);
+    let mut zips: Vec<String> = vec![];
+    for folder in folders {
+        let Some(options) = fs::read_to_string(folder.join("0-config.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        else {
+            continue;
+        };
+        let text = |key: &str| options.get(key).and_then(|v| v.as_str()).map(str::trim);
+        let same_story = matches!((text("storyPath"), story_path.map(str::trim)), (Some(a), Some(b)) if !a.is_empty() && a == b);
+        let same_config = text("config")
+            .and_then(|c| c.rsplit(['/', '\\']).next())
+            .is_some_and(|c| c == config_name);
+        if !(same_story || same_config) {
+            continue;
+        }
+        let Some(name) = folder.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
+        // the zip is written in the output folder of the run : around the work folder
+        let mut dirs = vec![output_folder.to_path_buf()];
+        dirs.extend(folder.parent().map(Path::to_path_buf));
+        dirs.extend(folder.parent().and_then(Path::parent).map(Path::to_path_buf));
+        for dir in dirs {
+            let Ok(entries) = fs::read_dir(&dir) else { continue };
+            for entry in entries.flatten() {
+                let file = entry.file_name().to_string_lossy().into_owned();
+                let is_pack = file == format!("{name}.zip")
+                    || (file.starts_with(&format!("{name}--")) && file.ends_with(".zip"));
+                let path = entry.path().to_string_lossy().into_owned();
+                if is_pack && entry.path().is_file() && !zips.contains(&path) {
+                    zips.push(path);
+                }
+            }
+        }
+    }
+    zips
+}
+
+/// The zips each config made that are still on the disk, the most recent first :
+/// the ones reported by the runs of the app, and the ones found next to the work folders
 #[tauri::command]
-fn made_packs(app: AppHandle) -> HashMap<String, Vec<MadePack>> {
-    read_pack_index(&app)
+async fn made_packs(app: AppHandle) -> HashMap<String, Vec<MadePack>> {
+    let mut index = read_pack_index(&app);
+    let default_output = effective_settings(&app).map(|s| PathBuf::from(s.default_output_folder)).ok();
+    for config in list_configs(app.clone()).unwrap_or_default() {
+        let output = config.output_folder.as_ref().map(PathBuf::from).or_else(|| default_output.clone());
+        let Some(output) = output else { continue };
+        let found = discover_zips(&output, config.story_path.as_deref(), &config.name);
+        let known = index.entry(config.name).or_default();
+        for zip in found {
+            if !known.contains(&zip) {
+                known.push(zip);
+            }
+        }
+    }
+    index
         .into_iter()
         .filter_map(|(config, zips)| {
             let mut packs: Vec<MadePack> = zips
@@ -997,6 +1071,35 @@ mod tests {
         zip.start_file("thumbnail.png", options).unwrap();
         zip.write_all(b"png").unwrap();
         zip.finish().unwrap();
+    }
+
+    #[test]
+    fn finds_the_zips_of_a_config_from_the_work_folders() {
+        let out = temp_dir("discover");
+        // a youtube run : work folder in "<source>-packs", zip next to it, no date in the name
+        let work = out.join("youtube-PL1-packs").join("Pack A");
+        fs::create_dir_all(&work).unwrap();
+        fs::write(
+            work.join("0-config.json"),
+            r#"{"storyPath":"https://youtube.com/list=PL1","config":"/x/configs/a.json"}"#,
+        )
+        .unwrap();
+        fs::write(out.join("Pack A.zip"), b"zip").unwrap();
+        // a dated one of another pack of the same config, and a pack of another config
+        fs::write(out.join("Pack A--2026-12-26--14-38-33.zip"), b"zip").unwrap();
+        fs::write(out.join("Pack B.zip"), b"zip").unwrap();
+        let other = out.join("Pack B");
+        fs::create_dir_all(&other).unwrap();
+        fs::write(other.join("0-config.json"), r#"{"storyPath":"https://other","config":"b.json"}"#).unwrap();
+
+        let mut zips = discover_zips(&out, Some("https://youtube.com/list=PL1"), "renamed.json");
+        zips.sort();
+        assert_eq!(zips.len(), 2);
+        assert!(zips[0].ends_with("Pack A--2026-12-26--14-38-33.zip"));
+        assert!(zips[1].ends_with("Pack A.zip"));
+        // found by the name of the config when the story path changed
+        assert_eq!(discover_zips(&out, None, "a.json").len(), 2);
+        assert!(discover_zips(&out, Some("https://nothing"), "c.json").is_empty());
     }
 
     #[test]
